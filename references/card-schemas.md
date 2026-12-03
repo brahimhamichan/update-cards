@@ -11,6 +11,7 @@ Source of truth: `src/schema.mjs`. Unknown keys are errors. Check a config with 
 | Confirm a list of checks | `checklist` | yes |
 | Pick from logos, screenshots, or images | `image-choice` | yes |
 | Pick a product or feature name | `app-name-choice` | yes |
+| Reply to the user: result, then what they must do | `reply` | no |
 | Status update or ask, framed as problem → solution | `problem-solution` | no |
 | Share progress or status | `bullet-points` | no |
 | Highlight one number | `big-text` | no |
@@ -80,6 +81,10 @@ Values: `{ choice: id, note? }`. Start from `examples/image-choice.json`.
 
 `options` (required, 2–12, unique `id`): `id`, `name` (≤40) required; `tagline` (≤90), `rationale` (≤240), `recommended` (at most one option).
 Values: `{ choice: id, note? }`. Start from `examples/app-name-choice.json`.
+
+## reply (read-only)
+
+The reply card. `title` is the result (under 10 words), `body` 1-2 short lines. `ask` `{ text (required, ≤160), href, linkLabel (≤40) }` renders the "You" bar with a primary button; omit it when nothing is needed. `items` (1–8) for 2+ results or asks: `text` (required, ≤140), `detail` (≤200), `status` (`done` (default), `you`, `blocked`, `info`; colored dot), `href`, `linkLabel`. Rows with `you` get a primary button. No eyebrow row. Start from `examples/reply.json`.
 
 ## problem-solution (read-only)
 

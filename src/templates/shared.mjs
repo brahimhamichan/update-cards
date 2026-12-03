@@ -6,6 +6,7 @@ const DEFAULT_EYEBROW = {
   checklist: 'Checklist',
   'bullet-points': 'Update',
   'problem-solution': 'Problem → solution',
+  reply: 'Reply',
   'big-text': 'Result',
   explanation: 'How it works',
   'image-choice': 'Pick one',
@@ -29,12 +30,12 @@ export const paragraphs = (text, className) =>
     .map((p) => `<p class="${className}">${inline(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
 
-function header(card, interactive) {
+function header(card, interactive, meta = true) {
   const index = card.index ? `<span class="uc-index">${String(card.index).padStart(2, '0')}</span>` : '';
   const flag = interactive ? '<span class="uc-flag">Needs you</span>' : '';
   return join(
     '<header class="uc-head">',
-    `<div class="uc-meta">${index}<span class="uc-eyebrow"><span class="uc-pip" aria-hidden="true"></span>${esc(card.eyebrow ?? DEFAULT_EYEBROW[card.type])}</span>${flag}</div>`,
+    meta && `<div class="uc-meta">${index}<span class="uc-eyebrow"><span class="uc-pip" aria-hidden="true"></span>${esc(card.eyebrow ?? DEFAULT_EYEBROW[card.type])}</span>${flag}</div>`,
     `<h2 class="uc-title" id="${esc(card.id)}~title">${inline(card.title)}</h2>`,
     paragraphs(card.body, 'uc-body'),
     '</header>',
@@ -42,7 +43,7 @@ function header(card, interactive) {
 }
 
 /** Outer <article> for every card. Interactive cards wrap their content in a <form> used only for validation. */
-export function shell(card, ctx, content, { interactive = false, footer = '' } = {}) {
+export function shell(card, ctx, content, { interactive = false, footer = '', meta = true } = {}) {
   const attrs = join(
     ` class="uc-card uc-${card.type}"`,
     ` data-tone="${esc(card.tone ?? 'neutral')}"`,
@@ -52,7 +53,7 @@ export function shell(card, ctx, content, { interactive = false, footer = '' } =
   const inner = interactive
     ? `<form class="uc-form" autocomplete="off">${content}${noteField(card)}${footer}</form>`
     : `${content}${footer}`;
-  return `<article${attrs}>${header(card, interactive)}<div class="uc-content">${inner}</div></article>`;
+  return `<article${attrs}>${header(card, interactive, meta)}<div class="uc-content">${inner}</div></article>`;
 }
 
 function noteField(card) {

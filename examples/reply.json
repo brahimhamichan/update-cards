@@ -1,0 +1,7 @@
+{
+  "type": "reply",
+  "id": "reply",
+  "title": "Fish voiceovers live on devbox and the MacBook",
+  "body": "Every agent narrates through the global `tts` CLI. Tested on both machines.",
+  "ask": { "text": "Merge the unstuck PR", "href": "https://github.com/brahimhamichan/unstuck/pull/4", "linkLabel": "Merge" }
+}

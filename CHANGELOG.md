@@ -6,6 +6,7 @@ Notable changes to update-cards are recorded here. Changes stay under **Unreleas
 
 ### Added
 
+- `reply` card: headline + 1-2 lines, then one "You" bar with a button, or one row per item (green done, orange needs you).
 - `problem-solution` card: one line per problem (status dot, problem → solution, optional ask).
 - Eleven card types and thirteen starter examples for decisions, forms, choices, status, explanations, and visual proof.
 - Dependency-free Node.js renderer and CLI with config validation, escaped text, embedded images, and origin-scoped callback/video policies.
