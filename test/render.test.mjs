@@ -8,7 +8,7 @@ import { CARDS, ENDPOINT, EXAMPLES, LIVE, TINY_SVG, count, dataBlock, imageChoic
 import { loadCard } from '../src/index.mjs';
 
 const INTERACTIVE = ['yes-no', 'form', 'checklist', 'app-name-choice'];
-const READONLY = ['problem-solution', 'bullet-points', 'big-text', 'explanation-steps', 'explanation-flow', 'explanation-comparison'];
+const READONLY = ['problem-solution', 'reply', 'bullet-points', 'big-text', 'explanation-steps', 'explanation-flow', 'explanation-comparison'];
 const PROOF = ['video-walkthrough', 'screenshot-proof'];
 const scripts = (html) => [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 const externalRef = (html) => html.match(/\b(?:src|href)\s*=\s*["']https?:[^"']*/gi) ?? [];
@@ -321,4 +321,15 @@ test('problem-solution: escapes text, one row per item, status dot, ask, default
   assert.ok(html.includes('<b>You:</b> Approve') && html.includes('title="Needs you"'));
   const single = renderCard({ ...CARDS['problem-solution'], items: [{ problem: 'P', solution: 'S' }] }).html;
   assert.ok(single.includes('data-status="proposed"') && !single.includes('class="uc-ps-ask"'));
+});
+
+test('reply: headline without eyebrow, rows with status and buttons, You bar only when asked', () => {
+  const { html } = renderCard(CARDS.reply);
+  assert.ok(html.includes('Done &lt;b&gt;now&lt;/b&gt;') && html.includes('<code>tts</code>'));
+  assert.ok(!html.includes('class="uc-meta"'), 'no eyebrow row');
+  assert.equal(count(html, '<li class="uc-rp-row"'), 2);
+  assert.ok(html.includes('data-status="done"') && html.includes('data-status="you"'));
+  assert.ok(html.includes('<b>You:</b> Merge it') && html.includes('href="https://example.com/pr"'));
+  const bare = renderCard({ type: 'reply', id: 'r2', title: 'All done' }).html;
+  assert.ok(!bare.includes('class="uc-rp-you"') && !bare.includes('class="uc-rp-list"'));
 });

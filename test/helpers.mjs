@@ -35,6 +35,13 @@ export const CARDS = {
     title: 'Status',
     items: [{ problem: 'Lost <b>sales</b>', solution: 'Use `CAPI`', status: 'needs-you', ask: 'Approve' }, { problem: 'Slow', solution: 'Cache', status: 'solved' }],
   },
+  reply: {
+    type: 'reply',
+    id: 'rp',
+    title: 'Done <b>now</b>',
+    items: [{ text: 'Shipped', detail: '`tts`' }, { text: 'Pick one', status: 'you', href: 'https://example.com/pick', linkLabel: 'Pick' }],
+    ask: { text: 'Merge it', href: 'https://example.com/pr', linkLabel: 'Merge' },
+  },
   'big-text': { type: 'big-text', id: 'bt', title: 'Result', value: '42%', delta: { text: '+3', direction: 'up' } },
   'explanation-steps': { type: 'explanation', id: 'ex1', title: 'How', variant: 'steps', steps: [{ title: 'One' }, { title: 'Two' }] },
   'explanation-flow': { type: 'explanation', id: 'ex2', title: 'How', variant: 'flow', nodes: [{ label: 'A' }, { label: 'B' }] },

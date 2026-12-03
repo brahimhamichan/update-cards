@@ -123,6 +123,10 @@ const SCHEMAS = {
     ),
     footer: str(240),
   },
+  reply: {
+    items: arr(obj({ text: req(str(140)), detail: str(200), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 8),
+    ask: obj({ text: req(str(160)), ...linkFields }),
+  },
   'big-text': {
     value: req(str(24)),
     label: str(80),

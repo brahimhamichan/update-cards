@@ -13,6 +13,7 @@ import * as checklist from './templates/checklist.mjs';
 import * as explanation from './templates/explanation.mjs';
 import * as form from './templates/form.mjs';
 import * as problemSolution from './templates/problem-solution.mjs';
+import * as reply from './templates/reply.mjs';
 import * as imageChoice from './templates/image-choice.mjs';
 import * as screenshotProof from './templates/screenshot-proof.mjs';
 import * as videoWalkthrough from './templates/video-walkthrough.mjs';
@@ -28,6 +29,7 @@ const TEMPLATES = {
   checklist,
   'bullet-points': bulletPoints,
   'problem-solution': problemSolution,
+  reply,
   'big-text': bigText,
   explanation,
   'image-choice': imageChoice,
