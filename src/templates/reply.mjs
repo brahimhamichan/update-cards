@@ -27,5 +27,10 @@ export function render(card, ctx) {
         '</div>',
       )
     : '';
-  return shell(card, ctx, rows + ask, { meta: false });
+  // Settle status comes first: "yes" means done done, anything else says what's left.
+  const done = /^yes\b/i.test(card.settle ?? '');
+  const settle = card.settle
+    ? `<p class="uc-rp-settle" data-done="${done}">🏁 <b>Settle:</b> ${inline(card.settle)}</p>`
+    : '';
+  return shell(card, ctx, rows + ask, { meta: false, top: settle });
 }

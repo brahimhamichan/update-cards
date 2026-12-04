@@ -84,7 +84,7 @@ Values: `{ choice: id, note? }`. Start from `examples/app-name-choice.json`.
 
 ## reply (read-only)
 
-The reply card. `title` is the result (under 10 words), `body` 1-2 short lines. `ask` `{ text (required, ≤160), href, linkLabel (≤40) }` renders the "You" bar with a primary button; omit it when nothing is needed. `items` (1–8) for 2+ results or asks: `text` (required, ≤140), `detail` (≤200), `status` (`done` (default), `you`, `blocked`, `info`; colored dot), `href`, `linkLabel`. Rows with `you` get a primary button. No eyebrow row. Start from `examples/reply.json`.
+The reply card. `settle` (required, ≤120): `yes` when done done, else `no, <what's left>`; shown first as a green/orange pill. `title` is the result (under 10 words), `body` 1-2 short lines. `ask` `{ text (required, ≤160), href, linkLabel (≤40) }` renders the "You" bar with a primary button; omit it when nothing is needed. `items` (1–8) for 2+ results or asks: `text` (required, ≤140), `detail` (≤200), `status` (`done` (default), `you`, `blocked`, `info`; colored dot), `href`, `linkLabel`. Rows with `you` get a primary button. No eyebrow row. Start from `examples/reply.json`.
 
 ## problem-solution (read-only)
 
