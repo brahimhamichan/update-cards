@@ -330,9 +330,10 @@ test('reply: headline without eyebrow, rows with status and buttons, You bar onl
   assert.equal(count(html, '<li class="uc-rp-row"'), 2);
   assert.ok(html.includes('data-status="done"') && html.includes('data-status="you"'));
   assert.ok(html.includes('<b>You:</b> Merge it') && html.includes('href="https://example.com/pr"'));
-  assert.ok(html.indexOf('class="uc-rp-settle"') < html.indexOf('class="uc-title"'), 'settle shows first');
-  assert.ok(html.includes('data-done="false"') && html.includes('waiting on merge'));
-  const bare = renderCard({ type: 'reply', id: 'r2', title: 'All done', settle: 'yes' }).html;
-  assert.ok(bare.includes('data-done="true"'));
+  assert.ok(html.indexOf('class="uc-rp-status"') < html.indexOf('class="uc-title"'), 'status shows first');
+  assert.ok(html.includes('data-kind="you"') && html.includes('<b>Needs you:</b> merge it'));
+  const bare = renderCard({ type: 'reply', id: 'r2', title: 'All done', status: '🏁 **Settle**' }).html;
+  assert.ok(bare.includes('data-kind="settle"'));
+  assert.ok(renderCard({ type: 'reply', id: 'r3', title: 'x', status: '⛔ Blocked: disk' }).html.includes('data-kind="blocked"'));
   assert.ok(!bare.includes('class="uc-rp-you"') && !bare.includes('class="uc-rp-list"'));
 });
