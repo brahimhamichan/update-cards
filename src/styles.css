@@ -400,6 +400,9 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-reply .uc-head { gap: 4px; }
 .uc-reply .uc-title { font-size: 15px; }
 .uc-reply .uc-body { font-size: 13px; color: var(--uc-muted); }
+.uc-rp-settle { align-self: start; width: fit-content; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: color-mix(in oklab, var(--uc-warning) 16%, var(--uc-card)); color: color-mix(in oklab, var(--uc-warning) 70%, var(--uc-card-fg)); }
+.uc-rp-settle[data-done="true"] { background: color-mix(in oklab, var(--uc-success) 16%, var(--uc-card)); color: color-mix(in oklab, var(--uc-success) 70%, var(--uc-card-fg)); }
+.uc-rp-settle b { font-weight: 650; }
 .uc-rp-list { display: grid; }
 .uc-rp-row { --c: var(--uc-success); display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; font-size: 13.5px; line-height: 1.4; }
 .uc-rp-row + .uc-rp-row { border-top: 1px solid var(--uc-hair); }

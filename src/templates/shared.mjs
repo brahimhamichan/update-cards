@@ -30,11 +30,12 @@ export const paragraphs = (text, className) =>
     .map((p) => `<p class="${className}">${inline(p).replace(/\n/g, '<br>')}</p>`)
     .join('');
 
-function header(card, interactive, meta = true) {
+function header(card, interactive, meta = true, top = '') {
   const index = card.index ? `<span class="uc-index">${String(card.index).padStart(2, '0')}</span>` : '';
   const flag = interactive ? '<span class="uc-flag">Needs you</span>' : '';
   return join(
     '<header class="uc-head">',
+    top,
     meta && `<div class="uc-meta">${index}<span class="uc-eyebrow"><span class="uc-pip" aria-hidden="true"></span>${esc(card.eyebrow ?? DEFAULT_EYEBROW[card.type])}</span>${flag}</div>`,
     `<h2 class="uc-title" id="${esc(card.id)}~title">${inline(card.title)}</h2>`,
     paragraphs(card.body, 'uc-body'),
@@ -43,7 +44,7 @@ function header(card, interactive, meta = true) {
 }
 
 /** Outer <article> for every card. Interactive cards wrap their content in a <form> used only for validation. */
-export function shell(card, ctx, content, { interactive = false, footer = '', meta = true } = {}) {
+export function shell(card, ctx, content, { interactive = false, footer = '', meta = true, top = '' } = {}) {
   const attrs = join(
     ` class="uc-card uc-${card.type}"`,
     ` data-tone="${esc(card.tone ?? 'neutral')}"`,
@@ -53,7 +54,7 @@ export function shell(card, ctx, content, { interactive = false, footer = '', me
   const inner = interactive
     ? `<form class="uc-form" autocomplete="off">${content}${noteField(card)}${footer}</form>`
     : `${content}${footer}`;
-  return `<article${attrs}>${header(card, interactive, meta)}<div class="uc-content">${inner}</div></article>`;
+  return `<article${attrs}>${header(card, interactive, meta, top)}<div class="uc-content">${inner}</div></article>`;
 }
 
 function noteField(card) {

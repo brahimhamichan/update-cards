@@ -7,7 +7,7 @@ description: Render reusable HTML cards in T3 for next actions, decisions, forms
 
 Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everything lives in this skill directory: `scripts/render.mjs` (CLI, Node 22+), `examples/*.json` (one starter config per card type), and `src/` (renderer API: `renderCards`, `validateCard`).
 
-**Every reply with an ask or 2+ items:** render a `reply` card (headline, 1-2 lines, `ask` for one thing the user must do, or `items` rows with `status: you` for several). Put it above the text reply card; links in `ask`/items become buttons.
+**Every reply with an ask or 2+ items:** render a `reply` card (`settle` first, then headline, 1-2 lines, `ask` for one thing the user must do, or `items` rows with `status: you` for several). Put it above the text reply card; links in `ask`/items become buttons.
 
 **Default for status updates and asks:** when the user asks for a status update, or the agent needs something from them, lead with a `problem-solution` card (one item per problem; set `ask` on items that need them). Add a `yes-no`/`form` card under it when they must answer.
 
