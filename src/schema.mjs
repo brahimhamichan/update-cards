@@ -124,7 +124,7 @@ const SCHEMAS = {
     footer: str(240),
   },
   reply: {
-    settle: req(str(120)),
+    status: req(str(120)),
     items: arr(obj({ text: req(str(140)), detail: str(200), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 8),
     ask: obj({ text: req(str(160)), ...linkFields }),
   },

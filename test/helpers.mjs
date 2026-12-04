@@ -38,7 +38,7 @@ export const CARDS = {
   reply: {
     type: 'reply',
     id: 'rp',
-    settle: 'no, waiting on merge',
+    status: '🙋 **Needs you:** merge it',
     title: 'Done <b>now</b>',
     items: [{ text: 'Shipped', detail: '`tts`' }, { text: 'Pick one', status: 'you', href: 'https://example.com/pick', linkLabel: 'Pick' }],
     ask: { text: 'Merge it', href: 'https://example.com/pr', linkLabel: 'Merge' },

@@ -1,7 +1,7 @@
 {
   "type": "reply",
   "id": "reply",
-  "settle": "no, waiting on your merge",
+  "status": "🙋 **Needs you:** merge the unstuck PR",
   "title": "Fish voiceovers live on devbox and the MacBook",
   "body": "Every agent narrates through the global `tts` CLI. Tested on both machines.",
   "ask": {

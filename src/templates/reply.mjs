@@ -27,10 +27,14 @@ export function render(card, ctx) {
         '</div>',
       )
     : '';
-  // Settle status comes first: "yes" means done done, anything else says what's left.
-  const done = /^yes\b/i.test(card.settle ?? '');
-  const settle = card.settle
-    ? `<p class="uc-rp-settle" data-done="${done}">🏁 <b>Settle:</b> ${inline(card.settle)}</p>`
-    : '';
-  return shell(card, ctx, rows + ask, { meta: false, top: settle });
+  // The status comes first: "🏁 Settle" when done done, else the real status ("🙋 Needs you: …", "⛔ Blocked: …").
+  const m = card.status.match(/^(.*?)\*\*(.+?)\*\*(.*)$/); // agents paste the markdown line: bold the label
+  const label = m ? `${inline(m[1])}<b>${inline(m[2])}</b>${inline(m[3])}` : inline(card.status);
+  const status = `<p class="uc-rp-status" data-kind="${statusKind(card.status)}">${label}</p>`;
+  return shell(card, ctx, rows + ask, { meta: false, top: status });
+}
+
+const KINDS = [['settle', /^🏁|^settle\b/i], ['you', /^🙋|^needs you/i], ['blocked', /^⛔|^blocked/i], ['working', /^⏳|^working/i]];
+function statusKind(text) {
+  return KINDS.find(([, re]) => re.test(text.trim()))?.[0] ?? 'waiting';
 }
