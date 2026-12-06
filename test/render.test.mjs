@@ -338,3 +338,14 @@ test('reply: headline without eyebrow, rows with status and buttons, You bar onl
   assert.ok(renderCard({ type: 'reply', id: 'r3', title: 'x', status: '⛔ Blocked: disk' }).html.includes('data-kind="blocked"'));
   assert.ok(!bare.includes('class="uc-rp-you"') && !bare.includes('class="uc-rp-list"'));
 });
+
+test('reply: rows that need the user (and the You bar) open to their context', () => {
+  const { html } = renderCard(CARDS.reply);
+  assert.equal(count(html, '<details class="uc-rp-more">'), 2, 'the you row and the ask expand; the done row does not');
+  assert.ok(html.includes('<p class="uc-rp-p">Why it is asked.</p><p class="uc-rp-p">What <code>yes</code> does.</p>'));
+  assert.ok(html.includes('The unstuck PR adds voiceovers.'));
+  const card = (extra) => ({ type: 'reply', id: 'r9', title: 'x', status: '🙋 **Needs you:** x', ...extra });
+  assert.throws(() => renderCard(card({ items: [{ text: 'A', status: 'you' }] })), /items\[0\]\.context/);
+  assert.throws(() => renderCard(card({ ask: { text: 'A' } })), /ask\.context/);
+  assert.ok(!renderCard(card({ items: [{ text: 'A', status: 'done' }, { text: 'B', status: 'info' }] })).html.includes('<details class="uc-rp-more">'), 'done rows need no context');
+});
