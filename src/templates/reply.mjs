@@ -3,21 +3,21 @@ import { shell } from './shared.mjs';
 
 const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info' };
 
-/** The reply card: headline + 1-2 lines, then one "You" bar, or one row per item when there are several. Read-only. */
+/** The reply card: headline + 1-2 lines, then one "You" bar, or one numbered row per item when there are several. Read-only. */
 export function render(card, ctx) {
   const rows = card.items?.length
-    ? `<ul class="uc-rp-list" role="list">${card.items
-        .map((item) => {
+    ? `<ol class="uc-rp-list" role="list">${card.items
+        .map((item, i) => {
           const status = item.status ?? 'done';
           return join(
             `<li class="uc-rp-row" data-status="${status}">`,
-            `<span class="uc-rp-dot" title="${STATUS[status]}"><span class="uc-sr">${STATUS[status]}: </span></span>`,
+            `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,
             `<span class="uc-rp-text">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}</span>`,
             link(item.href, item.linkLabel ?? 'Open', `uc-btn ${status === 'you' ? 'uc-btn-primary' : 'uc-btn-secondary'} uc-rp-btn`),
             '</li>',
           );
         })
-        .join('')}</ul>`
+        .join('')}</ol>`
     : '';
   const ask = card.ask
     ? join(
