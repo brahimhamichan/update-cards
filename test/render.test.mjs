@@ -328,6 +328,7 @@ test('reply: headline without eyebrow, rows with status and buttons, You bar onl
   assert.ok(html.includes('Done &lt;b&gt;now&lt;/b&gt;') && html.includes('<code>tts</code>'));
   assert.ok(!html.includes('class="uc-meta"'), 'no eyebrow row');
   assert.equal(count(html, '<li class="uc-rp-row"'), 2);
+  assert.deepEqual([...html.matchAll(/class="uc-rp-num"[^>]*>(\d+)</g)].map((m) => m[1]), ['1', '2'], 'rows are numbered');
   assert.ok(html.includes('data-status="done"') && html.includes('data-status="you"'));
   assert.ok(html.includes('<b>You:</b> Merge it') && html.includes('href="https://example.com/pr"'));
   assert.ok(html.indexOf('class="uc-rp-status"') < html.indexOf('class="uc-title"'), 'status shows first');
