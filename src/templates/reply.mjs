@@ -1,5 +1,11 @@
 import { inline, join, link } from '../html.mjs';
-import { shell } from './shared.mjs';
+import { paragraphs, shell } from './shared.mjs';
+
+/** A line that opens to its context when there is one (native <details>: no script, keyboard and screen reader friendly). */
+const expandable = (text, context, className) =>
+  context
+    ? `<details class="uc-rp-more"><summary class="uc-rp-sum">${text}</summary><div class="uc-rp-ctx">${paragraphs(context, 'uc-rp-p')}</div></details>`
+    : text;
 
 const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info' };
 
@@ -12,7 +18,7 @@ export function render(card, ctx) {
           return join(
             `<li class="uc-rp-row" data-status="${status}">`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,
-            `<span class="uc-rp-text">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}</span>`,
+            expandable(`<span class="uc-rp-text">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}</span>`, item.context),
             link(item.href, item.linkLabel ?? 'Open', `uc-btn ${status === 'you' ? 'uc-btn-primary' : 'uc-btn-secondary'} uc-rp-btn`),
             '</li>',
           );
@@ -22,7 +28,7 @@ export function render(card, ctx) {
   const ask = card.ask
     ? join(
         '<div class="uc-rp-you">',
-        `<p><b>You:</b> ${inline(card.ask.text)}</p>`,
+        `<div class="uc-rp-ask">${expandable(`<p><b>You:</b> ${inline(card.ask.text)}</p>`, card.ask.context)}</div>`,
         link(card.ask.href, card.ask.linkLabel ?? 'Open', 'uc-btn uc-btn-primary uc-rp-btn'),
         '</div>',
       )

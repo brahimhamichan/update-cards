@@ -125,8 +125,8 @@ const SCHEMAS = {
   },
   reply: {
     status: req(str(120)),
-    items: arr(obj({ text: req(str(140)), detail: str(200), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 8),
-    ask: obj({ text: req(str(160)), ...linkFields }),
+    items: arr(obj({ text: req(str(140)), detail: str(200), context: str(1200), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 8),
+    ask: obj({ text: req(str(160)), context: str(1200), ...linkFields }),
   },
   'big-text': {
     value: req(str(24)),
@@ -192,6 +192,11 @@ const CHECKS = {
   checklist: (c, errors) => {
     uniqueIds('id', 'item id')(c.items, 'items', errors);
     if (c.minChecked > (c.items?.length ?? 0)) errors.push(err('minChecked', 'cannot exceed the number of items'));
+  },
+  // Whatever needs the user is always expandable: they read the context instead of asking the agent to explain.
+  reply: (c, errors) => {
+    c.items?.forEach((item, i) => item?.status === 'you' && !item.context && errors.push(err(`items[${i}].context`, 'required for rows that need the user: what it is, why it is asked, what the answer does')));
+    if (c.ask && !c.ask.context) errors.push(err('ask.context', 'required: what it is, why it is asked, what the answer does'));
   },
   explanation: (c, errors) => {
     const wanted = VARIANT_KEYS[c.variant];

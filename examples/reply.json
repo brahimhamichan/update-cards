@@ -7,6 +7,7 @@
   "ask": {
     "text": "Merge the unstuck PR",
     "href": "https://github.com/brahimhamichan/unstuck/pull/4",
-    "linkLabel": "Merge"
+    "linkLabel": "Merge",
+    "context": "The unstuck PR makes every agent narrate its videos with the same voice. It is tested on devbox and the MacBook. Merging ships it to every agent on the next sync."
   }
 }
