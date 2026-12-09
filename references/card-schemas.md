@@ -95,7 +95,7 @@ The reply card. `status` (required, ≤120): the reply's first line, shown first
 | `text` (required, ≤140) | The question or result. |
 | `detail` (≤200) | Second line: the one-word replies, e.g. "Reply A, B or keep". |
 | `context` (≤4000) | Opens with the row. **Required** on `you` rows and `ask`. It must be enough to decide without asking: what it is, the facts and numbers, each option and what it does, your pick and why. Blank line = new paragraph; a paragraph of `- ` lines = bullet list; backticks = code; `[label](url)` = link (http(s), mailto, `t3-thread://…`). |
-| `links` (1–8) | `{ label, href }` sources under the context: PRs, docs, previews, other threads (`t3-thread://…`). |
+| `links` (1–8) | `{ label, href }` sources under the context: PRs, docs, previews, other threads. T3 cards open only http(s) links, so `t3-thread://` links show as labelled chips: repeat them in the text reply, where they are clickable. |
 | `media` (1–4) | `{ kind: image\|video\|audio, src, alt (required for images), caption, poster (video) }`. Images are local files (click to enlarge). Video and audio: local files up to 350 kB are inlined; longer ones must be https URLs (load on play). |
 | `shots` (1–3) | Older form of image `media`: `{ src, alt, caption }`. |
 | `options` (2–8) | `you` rows only: `{ value, label, recommended }` chips. One pick, or any number with `multi: true`. |

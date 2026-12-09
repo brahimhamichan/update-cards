@@ -17,6 +17,13 @@ const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 /** Links reply rows may carry: http(s), mailto, and T3 thread links (t3-thread://…). */
 export const safeRowUrl = (value) => safeUrl(value) ?? (typeof value === 'string' && /^t3-thread:\/\/[\w./%:-]+$/i.test(value.trim()) ? value.trim() : null);
 
+/**
+ * T3 cards can only open http(s) links (the host drops other schemes), so a thread link shows as a labelled chip;
+ * the agent repeats it in the text reply, where T3 makes it clickable.
+ */
+export const threadChip = (label) =>
+  `<span class="uc-rp-thread" title="Thread link: open it from the reply below the card">${inline(label)}</span>`;
+
 /** Like inline(), plus markdown links [label](url) with safe URLs; unsafe links stay as plain text. */
 export const inlineLinks = (value) =>
   String(value ?? '')
@@ -24,6 +31,7 @@ export const inlineLinks = (value) =>
     .map((part, i) => {
       const m = i % 2 ? /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part) : null;
       const href = m && safeRowUrl(m[2]);
+      if (href?.startsWith('t3-thread:')) return threadChip(m[1]);
       return href ? `<a class="uc-link uc-rp-a" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inline(m[1])}</a>` : inline(part);
     })
     .join('');

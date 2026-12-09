@@ -409,7 +409,8 @@ test('reply: context links ([label](url)) and row links allow http(s), mailto an
   ] };
   const { html } = renderCard(card);
   assert.ok(html.includes('<a class="uc-link uc-rp-a" href="https://github.com/o/r/pull/9"'));
-  assert.ok(html.includes('href="t3-thread://v2/env/thread-1"') && html.includes('href="t3-thread://v2/env/thread-2"'));
+  assert.ok(!html.includes('href="t3-thread:'), 'T3 cards cannot open thread links, so they render as chips');
+  assert.equal(count(html, 'class="uc-rp-thread"'), 2);
   assert.ok(!html.includes('href="javascript:') && html.includes('[bad](javascript:alert(1))'));
   assert.ok(html.includes('class="uc-rp-links"'));
   assert.match(JSON.stringify(validateCard({ ...card, items: [{ ...card.items[0], links: [{ label: 'x', href: 'javascript:alert(1)' }] }] })), /t3-thread/);

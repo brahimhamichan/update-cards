@@ -1,4 +1,4 @@
-import { esc, ICONS, inline, inlineLinks, join, link, safeRowUrl } from '../html.mjs';
+import { esc, ICONS, inline, inlineLinks, join, link, safeRowUrl, threadChip } from '../html.mjs';
 import { isInteractive } from '../schema.mjs';
 import { footer, shell, submitButton, viewButton } from './shared.mjs';
 
@@ -80,7 +80,7 @@ function answerHtml(item, rowId, cardId) {
 /** Sources under the context: PRs, docs, other threads. */
 const linksHtml = (links = []) =>
   links.length
-    ? `<p class="uc-rp-links">${links.map((l) => `<a class="uc-link" href="${esc(safeRowUrl(l.href))}" target="_blank" rel="noopener noreferrer">${inline(l.label)}${ICONS.external}</a>`).join('')}</p>`
+    ? `<p class="uc-rp-links">${links.map((l) => (l.href.startsWith('t3-thread:') ? threadChip(l.label) : `<a class="uc-link" href="${esc(safeRowUrl(l.href))}" target="_blank" rel="noopener noreferrer">${inline(l.label)}${ICONS.external}</a>`)).join('')}</p>`
     : '';
 
 const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info' };

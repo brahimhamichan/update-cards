@@ -841,3 +841,5 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-reply .uc-footer { margin-top: 12px; }
 .uc-rp-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
 .uc-rp-a { display: inline; }
+.uc-rp-thread { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--uc-card-fg); background: color-mix(in oklab, var(--uc-card-fg) 9%, var(--uc-card)); cursor: help; }
+.uc-rp-thread::before { content: "#"; color: var(--uc-muted); font-weight: 500; }
