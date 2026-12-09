@@ -50,6 +50,18 @@ const uniqueIds = (key, label = key) => (list, path, errors) => {
   });
 };
 
+// Reply rows: optional icon (by name, never emoji) and up to 4 media files (image, short video, audio clip).
+export const ROW_ICONS = ['check', 'alert', 'image', 'video', 'audio', 'doc', 'money', 'user', 'calendar', 'chart', 'mail', 'chat', 'code', 'link', 'rocket', 'bug', 'settings', 'star'];
+const rowMedia = obj(
+  { kind: req(oneOf('image', 'video', 'audio')), src: req(str(4096)), alt: str(160), caption: str(160), poster: image() },
+  (m, path, errors) => {
+    if (m.kind === 'image' && !m.alt) errors.push(err(`${path}.alt`, 'required for images'));
+    if (m.poster && m.kind !== 'video') errors.push(err(`${path}.poster`, 'only for videos'));
+    if (m.kind === 'image' && hasScheme(m.src) && !DATA_IMAGE.test(m.src)) errors.push(err(`${path}.src`, 'must be a local image path or an image data: URI'));
+    if (m.kind !== 'image' && hasScheme(m.src) && !safeWebUrl(m.src)) errors.push(err(`${path}.src`, `must be a local ${m.kind} path or an absolute http(s) URL`));
+  },
+);
+
 const optionValue = obj({ value: req(str(64)), label: req(str(80)) });
 const FIELD_TYPES = ['text', 'textarea', 'select', 'radio', 'checkbox'];
 
@@ -125,7 +137,25 @@ const SCHEMAS = {
   },
   reply: {
     status: req(str(120)),
-    items: arr(obj({ text: req(str(140)), detail: str(200), context: str(1200), shots: arr(obj({ src: req(image()), alt: req(str(160)), caption: str(160) }), 1, 3), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 12),
+    items: arr(
+      obj({
+        id: id(),
+        icon: oneOf(...ROW_ICONS),
+        text: req(str(140)),
+        detail: str(200),
+        context: str(2000),
+        shots: arr(obj({ src: req(image()), alt: req(str(160)), caption: str(160) }), 1, 3),
+        media: arr(rowMedia, 1, 4),
+        options: arr(obj({ value: req(str(64)), label: req(str(80)), recommended: bool() }), 2, 8),
+        multi: bool(),
+        placeholder: str(120),
+        status: oneOf('done', 'you', 'blocked', 'info'),
+        ...linkFields,
+      }),
+      1,
+      12,
+    ),
+    submitLabel: str(32),
     ask: obj({ text: req(str(160)), context: str(1200), ...linkFields }),
   },
   'big-text': {
@@ -179,7 +209,9 @@ const SCHEMAS = {
 };
 
 export const CARD_TYPES = Object.keys(SCHEMAS);
-export const INPUT_TYPES = CARD_TYPES.filter((t) => 'submitLabel' in SCHEMAS[t]);
+// Always-interactive types. A `reply` card is interactive only when a row needs the user (see isInteractive).
+export const INPUT_TYPES = CARD_TYPES.filter((t) => 'submitLabel' in SCHEMAS[t] && t !== 'reply');
+export const isInteractive = (card) => INPUT_TYPES.includes(card?.type) || (card?.type === 'reply' && Boolean(card.items?.some((i) => i.status === 'you')));
 
 const VARIANT_KEYS = { steps: 'steps', flow: 'nodes', comparison: 'columns' };
 
@@ -196,6 +228,14 @@ const CHECKS = {
   // Whatever needs the user is always expandable: they read the context instead of asking the agent to explain.
   reply: (c, errors) => {
     c.items?.forEach((item, i) => item?.status === 'you' && !item.context && errors.push(err(`items[${i}].context`, 'required for rows that need the user: what it is, why it is asked, what the answer does')));
+    c.items?.forEach((item, i) => {
+      if (item?.options && item.status !== 'you') errors.push(err(`items[${i}].options`, 'only for rows with status "you"'));
+      if (item?.multi && !item.options) errors.push(err(`items[${i}].multi`, 'needs options'));
+      if (item?.placeholder && item.status !== 'you') errors.push(err(`items[${i}].placeholder`, 'only for rows with status "you"'));
+      uniqueIds('value')(item?.options, `items[${i}].options`, errors);
+    });
+    uniqueIds('id', 'row id')(c.items, 'items', errors);
+    if (c.submitLabel && !c.items?.some((i) => i.status === 'you')) errors.push(err('submitLabel', 'only for cards with rows that need the user'));
     if (c.ask && !c.ask.context) errors.push(err('ask.context', 'required: what it is, why it is asked, what the answer does'));
   },
   explanation: (c, errors) => {

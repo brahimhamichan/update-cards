@@ -1,6 +1,6 @@
 # Webhook lifecycle
 
-How input cards (`yes-no`, `form`, `checklist`, `image-choice`, `app-name-choice`) send answers back to the T3 thread. Read-only cards never need a webhook.
+How input cards (`yes-no`, `form`, `checklist`, `image-choice`, `app-name-choice`, and `reply` cards with a `you` row) send answers back to the T3 thread. Read-only cards never need a webhook.
 
 `html_render` has no submission bridge, so a card answers by POSTing to a T3 scheduled-task webhook that runs in the current thread.
 
@@ -83,6 +83,7 @@ The response is opaque (`no-cors`), so the card cannot know whether T3 accepted 
    - image-choice / app-name-choice: `choice` is one of the option ids.
    - checklist: `checked` and `unchecked` are disjoint subsets of item ids that together cover every item; respect `minChecked`.
    - form: keys are field ids; required fields present; select/radio values are option values (or `null`/`""` when optional); checkbox groups are arrays of option values; single checkboxes booleans.
+   - reply: `rows` keys are the ids of the card's `you` rows; each value is `{}` or has `choice` (an option value, or an array of them for `multi` rows) and/or `comment` (string ≤2000).
    - `note`, when present, is a string of at most 1000 characters. Ignore unknown extra keys.
 3. **Deduplicate.** The first valid payload per `(requestId, cardId)` wins. Later payloads for the same pair (retries, double submits, stale tabs) are acknowledged with at most one short line, or ignored.
 4. **Reply briefly**: what was chosen, and what you will do next. Do not paste the raw payload.

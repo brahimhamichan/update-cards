@@ -20,6 +20,7 @@ function describe(card, values, trigger) {
     return quote(input?.dataset.ucLabel);
   }
   if (card.dataset.ucType === 'checklist') return `${values.checked.length} of ${values.checked.length + values.unchecked.length} checked`;
+  if (values.rows) return `${answeredRows(values)} of ${Object.keys(values.rows).length} answered`;
   return '';
 }
 
@@ -68,7 +69,14 @@ async function respond(card, form, trigger) {
   checkGroups(form);
   if (!form.reportValidity()) return;
 
-  const values = collectValues(readControls(form));
+  let values = collectValues(readControls(form));
+  if (card.dataset.ucType === 'reply') {
+    values = groupRows(values);
+    if (!answeredRows(values)) {
+      setState(card, 'idle', 'Answer or comment on at least one item first.');
+      return;
+    }
+  }
   if (trigger?.dataset.ucValue) values.answer = trigger.dataset.ucValue;
   if (card.dataset.ucType === 'checklist') {
     const all = [...form.querySelectorAll('input[name="checked"]')].map((el) => el.value);
@@ -126,13 +134,37 @@ function wireCard(card) {
   form.addEventListener('change', () => {
     checkGroups(form);
     updateProgress(card);
+    updateRows(card);
   });
+  form.addEventListener('input', () => updateRows(card));
   card.querySelector('[data-uc-reset]')?.addEventListener('click', () => {
     setState(card, 'idle', '');
     card.querySelector('[data-uc-payload]')?.setAttribute('hidden', '');
     card.querySelectorAll('[data-uc-chosen]').forEach((el) => el.removeAttribute('data-uc-chosen'));
   });
   updateProgress(card);
+  updateRows(card);
+}
+
+/** Reply rows: show the picked answer on the closed row, mark answered rows, and count them next to "Send all". */
+function updateRows(card) {
+  const rows = [...card.querySelectorAll('[data-uc-row]')];
+  if (!rows.length) return;
+  let answered = 0;
+  for (const row of rows) {
+    const picked = [...row.querySelectorAll('input:checked')].map((el) => el.dataset.ucLabel);
+    const comment = row.querySelector('textarea')?.value.trim();
+    const text = [picked.join(', '), comment && (picked.length ? '+ comment' : 'Commented')].filter(Boolean).join(' ');
+    const tag = row.querySelector('[data-uc-picked]');
+    if (tag) {
+      tag.textContent = text;
+      tag.hidden = !text;
+    }
+    row.toggleAttribute('data-answered', Boolean(text));
+    if (text) answered++;
+  }
+  const count = card.querySelector('[data-uc-count]');
+  if (count) count.textContent = `${answered} of ${rows.length} answered`;
 }
 
 /** Checklist meter: "n of N", segment fill, and a done state when everything is checked. */

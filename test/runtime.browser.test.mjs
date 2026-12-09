@@ -431,4 +431,38 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.deepEqual(r.blocked, { calls: 2, open: true }, 'a forbidding frame skips the request and expands in-frame');
     assert.deepEqual(r.final, { open: false, focus: true, videos: 1, same: true, connected: true, paused: true, autoplay: false, moved: [] });
   });
+
+  test('reply: chips and comments fold into rows; Send all needs one answer; picked shows on the closed row', () => {
+    const card = { type: 'reply', id: 'rq', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'voice', text: 'Pick', status: 'you', context: 'c', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+      { id: 'logos', text: 'Shortlist', status: 'you', context: 'c', options: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }], multi: true },
+      { id: 'idea', text: 'Idea', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rq');
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.emptyCalls = fetchCalls.length;
+      results.emptyStatus = $('[data-uc-status]', c).textContent;
+      const pick = $('input[name="row~voice~choice"][value="b"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const box = $('input[name="row~logos~choice"][value="y"]', c); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
+      const t = $('textarea[name="row~voice~comment"]', c); t.value = ' louder '; t.dispatchEvent(new Event('input', { bubbles: true }));
+      results.picked = $('[data-uc-row="voice"] [data-uc-picked]', c).textContent;
+      results.count = $('[data-uc-count]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+      results.type = body().type;
+      results.state = c.dataset.ucState;
+      results.status = $('[data-uc-status]', c).textContent;
+    `);
+    assert.equal(r.emptyCalls, 0);
+    assert.match(r.emptyStatus, /at least one/);
+    assert.equal(r.picked, 'B + comment');
+    assert.equal(r.count, '2 of 3 answered');
+    assert.equal(r.type, 'reply');
+    assert.deepEqual(r.values, { rows: { voice: { choice: 'b', comment: 'louder' }, logos: { choice: ['y'] }, idea: {} } });
+    assert.equal(r.state, 'sent');
+    assert.match(r.status, /2 of 3 answered/);
+  });
 });

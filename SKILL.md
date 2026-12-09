@@ -13,6 +13,8 @@ Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everyt
 - `text` holds the question. `detail` holds the one-word replies ("Reply yes or no"), and each You line repeats them.
 - A row with status `you` needs `context` (≤1200 chars): what it is, why you ask, what each answer does, and your pick.
 - Add `shots` (1-3 screenshots) when a visual helps him decide. Use jpg at about 900px, under ~350 kB each, with no customer data or secrets.
+- Rows with status `you` take answers: add `options` (chips; `multi` for several) when there are set replies. A comment box is always there, and one **Send all** button sends every answer. Provision a webhook (step 3) so the answers reach the thread.
+- Rows can carry `media`: images, short videos and audio clips (`kind`, `src`), plus an `icon` by name. Put in everything needed to decide without leaving the card.
 - `href` is a quiet text link; add no other buttons.
 Never re-render a card he has already seen unless an ask changed.
 
@@ -44,7 +46,7 @@ Fields, limits, and per-type payload `values`: [references/card-schemas.md](refe
 
 1. Write configs in a temp directory outside any repo (copy the closest example). Text is escaped — no HTML; backticks give `code`. Links must be absolute http(s)/mailto (http(s) only on proof cards). Images, screenshots, and posters must be local files (inlined at render; remote URLs are rejected). A walkthrough video should be an https URL (its exact origin is allowed in CSP and nothing loads until play); local video is inlined only up to 350 kB. Proof media must be real artifacts of the task; never present the illustrative examples as proof. Several cards render as one stack; give them `index` 1..N to match Next Actions numbering.
 2. Validate: `node <skill>/scripts/render.mjs --check card.json`.
-3. **Input cards only:** provision a webhook bound to this thread, generate a `requestId`, and pass the URL through `--webhook-file` — follow [references/webhook-lifecycle.md](references/webhook-lifecycle.md). Read-only cards need no webhook and never send anything (proof cards inline only a local media script).
+3. **Input cards only** (including a `reply` with a `you` row): provision a webhook bound to this thread, generate a `requestId`, and pass the URL through `--webhook-file` — follow [references/webhook-lifecycle.md](references/webhook-lifecycle.md). Read-only cards need no webhook and never send anything (proof cards inline only a local media script).
 4. Render: `node <skill>/scripts/render.mjs -c a.json [-c b.json] -o /tmp/<task>/cards.html [--request-id <id> --webhook-file <file>]`. The JSON summary reports `mode`, `requestId`, card ids, and warnings; fix warnings before publishing.
 5. `html_preview` the file (dark, then light; widths 728 and ~360). Fix anything clipped or broken, then `html_render` with `height` = the larger `contentHeight` + ~40px headroom for status/payload lines (max 2000). Proof/image cards expand in-frame (image viewer, video full screen); true full screen depends on the host frame permitting it, so don't promise it.
 6. Final reply: the cards **are** the Next Actions. Don't restate their questions, options, or "type yes to…" instructions in prose. Keep the required `➡️ Next Actions` heading with one short line per input card (e.g. "1️⃣ Decide on staging in card 1"), or `None.` when the cards are informational. Proof cards show the evidence inline; still link any proof video or preview URL in Next Actions.

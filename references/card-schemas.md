@@ -11,7 +11,7 @@ Source of truth: `src/schema.mjs`. Unknown keys are errors. Check a config with 
 | Confirm a list of checks | `checklist` | yes |
 | Pick from logos, screenshots, or images | `image-choice` | yes |
 | Pick a product or feature name | `app-name-choice` | yes |
-| Reply to the user: result, then what they must do | `reply` | no |
+| Reply to the user: result, then what they must do (answers in rows) | `reply` | when a row has status `you` |
 | Status update or ask, framed as problem → solution | `problem-solution` | no |
 | Share progress or status | `bullet-points` | no |
 | Highlight one number | `big-text` | no |
@@ -82,9 +82,33 @@ Values: `{ choice: id, note? }`. Start from `examples/image-choice.json`.
 `options` (required, 2–12, unique `id`): `id`, `name` (≤40) required; `tagline` (≤90), `rationale` (≤240), `recommended` (at most one option).
 Values: `{ choice: id, note? }`. Start from `examples/app-name-choice.json`.
 
-## reply (read-only)
+## reply (takes answers when a row needs the user)
 
-The reply card. `status` (required, ≤120): the reply's first line, shown first as a pill: `🏁 **Settle**` (green, done done), `🙋 **Needs you:** …` (orange), `⛔ **Blocked:** …` (red), `⏳ **Working:** …` / `💬 **Waiting on X:** …` (blue). `title` is the result (under 10 words), `body` 1-2 short lines. `ask` `{ text (required, ≤160), href, linkLabel (≤40) }` renders the "You" bar with a primary button; omit it when nothing is needed. `items` (1–12) for 2+ results or asks: `text` (required, ≤140), `detail` (≤200), `context` (≤1200: opens when the row is clicked; **required** on `you` rows and on `ask`: what it is, why it is asked, what the answer does, what is at stake; blank line = new paragraph), `shots` (1–3 local images `{ src, alt, caption }`, shown under the context when the row opens, click to enlarge; keep each under ~350 kB), `status` (`done` (default), `you`, `blocked`, `info`; colored dot), `href`, `linkLabel`. `href` shows a quiet text link (the only primary button is the You bar); rows with screenshots show a small image badge with the count. Rows open one at a time and highlight on hover. No eyebrow row. Start from `examples/reply.json`.
+The reply card. `status` (required, ≤120): the reply's first line, shown first as a pill: `🏁 **Settle**` (green, done done), `🙋 **Needs you:** …` (orange), `⛔ **Blocked:** …` (red), `⏳ **Working:** …` / `💬 **Waiting on X:** …` (blue). `title` is the result (under 10 words), `body` 1-2 short lines. `ask` `{ text (required, ≤160), context, href, linkLabel (≤40) }` renders the "You" bar with a button; omit it when nothing is needed. No eyebrow row. Start from `examples/reply.json` (one ask) or `examples/reply-decisions.json` (several).
+
+`items` (1–12), one numbered row per result or decision, most important first. Rows open one at a time and highlight on hover.
+
+| Field | Notes |
+|---|---|
+| `id` | Row id in the payload (default: its number, `"1"`, `"2"`…). Unique. |
+| `icon` | Optional, by name (never emoji): `check alert image video audio doc money user calendar chart mail chat code link rocket bug settings star`. |
+| `text` (required, ≤140) | The question or result. |
+| `detail` (≤200) | Second line: the one-word replies, e.g. "Reply A, B or keep". |
+| `context` (≤2000) | Opens with the row. **Required** on `you` rows and `ask`: what it is, why you ask, what each answer does, your pick. Blank line = new paragraph; a paragraph of `- ` lines = bullet list; backticks = code. |
+| `media` (1–4) | `{ kind: image\|video\|audio, src, alt (required for images), caption, poster (video) }`. Images are local files (click to enlarge). Video and audio: local files up to 350 kB are inlined; longer ones must be https URLs (load on play). |
+| `shots` (1–3) | Older form of image `media`: `{ src, alt, caption }`. |
+| `options` (2–8) | `you` rows only: `{ value, label, recommended }` chips. One pick, or any number with `multi: true`. |
+| `placeholder` (≤120) | `you` rows only: comment box hint. |
+| `status` | `done` (default), `you`, `blocked`, `info`. |
+| `href`, `linkLabel` | A quiet text link on the row. |
+
+**Answers.** When any row has status `you`, the card takes answers: each `you` row gets its chips (if `options`) and always a comment box, the closed row shows what was picked, and one **Send all** button (`submitLabel`, ≤32) sends every answer at once with an "n of N answered" count. It needs one answer or comment to send; skipped rows come back as `{}`. Provision a webhook like any input card. Payload `values`:
+
+```json
+{ "rows": { "voice": { "choice": "a", "comment": "louder" }, "logos": { "choice": ["one", "three"] }, "feedback": { "comment": "…" }, "cut": {} } }
+```
+
+Keep the whole document under 512k characters: resize images to ~900px jpg, keep inlined audio short (mono ~48 kbps).
 
 ## problem-solution (read-only)
 
