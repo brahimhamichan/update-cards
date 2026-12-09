@@ -1,6 +1,6 @@
 // Declarative card config schemas and a small strict validator (unknown keys are errors).
 
-import { DATA_IMAGE, hasScheme, safeUrl, safeWebUrl } from './html.mjs';
+import { DATA_IMAGE, hasScheme, safeRowUrl, safeUrl, safeWebUrl } from './html.mjs';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 const TIMESTAMP = /^(?:\d{1,2}:)?[0-5]?\d:[0-5]\d$/;
@@ -143,7 +143,8 @@ const SCHEMAS = {
         icon: oneOf(...ROW_ICONS),
         text: req(str(140)),
         detail: str(200),
-        context: str(2000),
+        context: str(4000),
+        links: arr(obj({ label: req(str(80)), href: req(str(2048)) }), 1, 8),
         shots: arr(obj({ src: req(image()), alt: req(str(160)), caption: str(160) }), 1, 3),
         media: arr(rowMedia, 1, 4),
         options: arr(obj({ value: req(str(64)), label: req(str(80)), recommended: bool() }), 2, 8),
@@ -233,6 +234,7 @@ const CHECKS = {
       if (item?.multi && !item.options) errors.push(err(`items[${i}].multi`, 'needs options'));
       if (item?.placeholder && item.status !== 'you') errors.push(err(`items[${i}].placeholder`, 'only for rows with status "you"'));
       uniqueIds('value')(item?.options, `items[${i}].options`, errors);
+      item?.links?.forEach((l, j) => l?.href && !safeRowUrl(l.href) && errors.push(err(`items[${i}].links[${j}].href`, 'must be an absolute http(s), mailto or t3-thread:// URL')));
     });
     uniqueIds('id', 'row id')(c.items, 'items', errors);
     if (c.submitLabel && !c.items?.some((i) => i.status === 'you')) errors.push(err('submitLabel', 'only for cards with rows that need the user'));

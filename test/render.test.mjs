@@ -402,3 +402,15 @@ test('reply: row audio and video inline small local files and allow remote origi
   assert.ok(html.includes('preload="none"') && html.includes('src="https://cdn.example.com/cut.mp4"'), 'remote video loads only on play');
   assert.match(html, /media-src data: https:\/\/cdn\.example\.com/);
 });
+
+test('reply: context links ([label](url)) and row links allow http(s), mailto and t3-thread only', () => {
+  const card = { type: 'reply', id: 'r5', title: 'x', status: '🙋 **Needs you:** x', items: [
+    { text: 'A', status: 'you', context: 'See [the PR](https://github.com/o/r/pull/9), [other thread](t3-thread://v2/env/thread-1) and [bad](javascript:alert(1)).', links: [{ label: 'Docs', href: 'https://example.com/docs' }, { label: 'Thread', href: 't3-thread://v2/env/thread-2' }] },
+  ] };
+  const { html } = renderCard(card);
+  assert.ok(html.includes('<a class="uc-link uc-rp-a" href="https://github.com/o/r/pull/9"'));
+  assert.ok(html.includes('href="t3-thread://v2/env/thread-1"') && html.includes('href="t3-thread://v2/env/thread-2"'));
+  assert.ok(!html.includes('href="javascript:') && html.includes('[bad](javascript:alert(1))'));
+  assert.ok(html.includes('class="uc-rp-links"'));
+  assert.match(JSON.stringify(validateCard({ ...card, items: [{ ...card.items[0], links: [{ label: 'x', href: 'javascript:alert(1)' }] }] })), /t3-thread/);
+});

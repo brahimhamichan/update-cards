@@ -11,7 +11,7 @@ Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everyt
 **2+ things to review or answer** (decision lists, "what needs my attention", sweeps): start from `examples/reply-decisions.json`, with one `items` row per thing:
 - Put the most important first, up to 12 rows. Row numbers match the `1️⃣ 2️⃣` list under `➡️ You:` in the text reply, in the same order.
 - `text` holds the question. `detail` holds the one-word replies ("Reply yes or no"), and each You line repeats them.
-- A row with status `you` needs `context` (≤1200 chars): what it is, why you ask, what each answer does, and your pick.
+- A row with status `you` needs `context` (≤4000 chars) complete enough to decide without asking for more: what it is, the facts and numbers, each option and what it does, and your pick and why. Link the sources inline (`[label](url)`) or in `links`: PRs, docs, previews, other threads (`t3-thread://…`).
 - Add `shots` (1-3 screenshots) when a visual helps him decide. Use jpg at about 900px, under ~350 kB each, with no customer data or secrets.
 - Rows with status `you` take answers: add `options` (chips; `multi` for several) when there are set replies. A comment box is always there, and one **Send all** button sends every answer. Provision a webhook (step 3) so the answers reach the thread.
 - Rows can carry `media`: images, short videos and audio clips (`kind`, `src`), plus an `icon` by name. Put in everything needed to decide without leaving the card.

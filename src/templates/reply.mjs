@@ -1,8 +1,8 @@
-import { esc, ICONS, inline, join, link } from '../html.mjs';
+import { esc, ICONS, inline, inlineLinks, join, link, safeRowUrl } from '../html.mjs';
 import { isInteractive } from '../schema.mjs';
 import { footer, shell, submitButton, viewButton } from './shared.mjs';
 
-/** Context text: paragraphs split by blank lines; a paragraph whose lines all start with "- " becomes a list. */
+/** Context text: paragraphs split by blank lines; a paragraph whose lines all start with "- " becomes a list; [label](url) links. */
 const richText = (text) =>
   String(text ?? '')
     .split(/\n\s*\n/)
@@ -11,8 +11,8 @@ const richText = (text) =>
     .map((p) => {
       const lines = p.split('\n');
       return lines.every((l) => /^\s*[-•]\s+/.test(l))
-        ? `<ul class="uc-rp-ul">${lines.map((l) => `<li>${inline(l.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>`
-        : `<p class="uc-rp-p">${inline(p).replace(/\n/g, '<br>')}</p>`;
+        ? `<ul class="uc-rp-ul">${lines.map((l) => `<li>${inlineLinks(l.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>`
+        : `<p class="uc-rp-p">${inlineLinks(p).replace(/\n/g, '<br>')}</p>`;
     })
     .join('');
 
@@ -69,13 +69,19 @@ function answerHtml(item, rowId, cardId) {
     ? `<div class="uc-rp-opts" role="group" aria-label="Choose">${item.options
         .map(
           (o, i) =>
-            `<label class="uc-rp-chip"><input type="${item.multi ? 'checkbox' : 'radio'}" id="${esc(`${cardId}~${rowId}~${i}`)}" name="${esc(name)}" value="${esc(o.value)}" data-uc-label="${esc(o.label)}"${item.multi ? ' data-uc-multi="true"' : ''}><span>${esc(o.label)}</span>${o.recommended ? `<span class="uc-rp-pick" title="Recommended">${ICONS.star}<span class="uc-sr"> recommended</span></span>` : ''}</label>`,
+            `<label class="uc-rp-chip"><input type="${item.multi ? 'checkbox' : 'radio'}" id="${esc(`${cardId}~${rowId}~${i}`)}" name="${esc(name)}" value="${esc(o.value)}" data-uc-label="${esc(o.label)}" title="Click again to clear"${item.multi ? ' data-uc-multi="true"' : ''}><span>${esc(o.label)}</span>${o.recommended ? `<span class="uc-rp-pick" title="Recommended">${ICONS.star}<span class="uc-sr"> recommended</span></span>` : ''}</label>`,
         )
         .join('')}</div>`
     : '';
-  const placeholder = item.placeholder ?? (item.options?.length ? 'Add a comment (optional)' : 'Your answer');
+  const placeholder = item.placeholder ?? (item.options?.length ? 'Add a comment, or skip the options and type your own answer' : 'Your answer');
   return `<div class="uc-rp-answer">${options}<textarea class="uc-input uc-rp-comment" name="${esc(`row~${rowId}~comment`)}" rows="2" maxlength="2000" placeholder="${esc(placeholder)}" aria-label="Comment on ${esc(item.text)}"></textarea></div>`;
 }
+
+/** Sources under the context: PRs, docs, other threads. */
+const linksHtml = (links = []) =>
+  links.length
+    ? `<p class="uc-rp-links">${links.map((l) => `<a class="uc-link" href="${esc(safeRowUrl(l.href))}" target="_blank" rel="noopener noreferrer">${inline(l.label)}${ICONS.external}</a>`).join('')}</p>`
+    : '';
 
 const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info' };
 
@@ -94,7 +100,7 @@ export function render(card, ctx) {
           const icon = item.icon ? `<span class="uc-rp-icon">${ICONS[item.icon]}</span>` : '';
           const picked = answerable ? '<span class="uc-rp-picked" data-uc-picked hidden></span>' : '';
           const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
-          const body = join(richText(item.context), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id));
+          const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id));
           return join(
             `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}"` : ''}>`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,

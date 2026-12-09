@@ -447,6 +447,14 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       const pick = $('input[name="row~voice~choice"][value="b"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
       const box = $('input[name="row~logos~choice"][value="y"]', c); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
       const t = $('textarea[name="row~voice~comment"]', c); t.value = ' louder '; t.dispatchEvent(new Event('input', { bubbles: true }));
+      const a = $('input[name="row~voice~choice"][value="a"]', c);
+      a.click();
+      results.afterPick = a.checked;
+      a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      a.click();
+      results.afterSecondClick = a.checked;
+      results.voiceTag = $('[data-uc-row="voice"] [data-uc-picked]', c).textContent;
+      pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
       results.picked = $('[data-uc-row="voice"] [data-uc-picked]', c).textContent;
       results.count = $('[data-uc-count]', c).textContent;
       $('[data-uc-primary]', c).click();
@@ -458,6 +466,9 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     `);
     assert.equal(r.emptyCalls, 0);
     assert.match(r.emptyStatus, /at least one/);
+    assert.equal(r.afterPick, true);
+    assert.equal(r.afterSecondClick, false, 'clicking a picked chip again clears it');
+    assert.equal(r.voiceTag, 'Commented', 'cleared choice keeps the comment');
     assert.equal(r.picked, 'B + comment');
     assert.equal(r.count, '2 of 3 answered');
     assert.equal(r.type, 'reply');

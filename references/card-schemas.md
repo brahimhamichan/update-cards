@@ -94,7 +94,8 @@ The reply card. `status` (required, ≤120): the reply's first line, shown first
 | `icon` | Optional, by name (never emoji): `check alert image video audio doc money user calendar chart mail chat code link rocket bug settings star`. |
 | `text` (required, ≤140) | The question or result. |
 | `detail` (≤200) | Second line: the one-word replies, e.g. "Reply A, B or keep". |
-| `context` (≤2000) | Opens with the row. **Required** on `you` rows and `ask`: what it is, why you ask, what each answer does, your pick. Blank line = new paragraph; a paragraph of `- ` lines = bullet list; backticks = code. |
+| `context` (≤4000) | Opens with the row. **Required** on `you` rows and `ask`. It must be enough to decide without asking: what it is, the facts and numbers, each option and what it does, your pick and why. Blank line = new paragraph; a paragraph of `- ` lines = bullet list; backticks = code; `[label](url)` = link (http(s), mailto, `t3-thread://…`). |
+| `links` (1–8) | `{ label, href }` sources under the context: PRs, docs, previews, other threads (`t3-thread://…`). |
 | `media` (1–4) | `{ kind: image\|video\|audio, src, alt (required for images), caption, poster (video) }`. Images are local files (click to enlarge). Video and audio: local files up to 350 kB are inlined; longer ones must be https URLs (load on play). |
 | `shots` (1–3) | Older form of image `media`: `{ src, alt, caption }`. |
 | `options` (2–8) | `you` rows only: `{ value, label, recommended }` chips. One pick, or any number with `multi: true`. |
@@ -102,7 +103,7 @@ The reply card. `status` (required, ≤120): the reply's first line, shown first
 | `status` | `done` (default), `you`, `blocked`, `info`. |
 | `href`, `linkLabel` | A quiet text link on the row. |
 
-**Answers.** When any row has status `you`, the card takes answers: each `you` row gets its chips (if `options`) and always a comment box, the closed row shows what was picked, and one **Send all** button (`submitLabel`, ≤32) sends every answer at once with an "n of N answered" count. It needs one answer or comment to send; skipped rows come back as `{}`. Provision a webhook like any input card. Payload `values`:
+**Answers.** When any row has status `you`, the card takes answers: each `you` row gets its chips (if `options`; click a picked chip again to clear it) and always a comment box that can go with a pick or replace it, the closed row shows what was picked, and one **Send all** button (`submitLabel`, ≤32) sends every answer at once with an "n of N answered" count. It needs one answer or comment to send; skipped rows come back as `{}`. Provision a webhook like any input card. Payload `values`:
 
 ```json
 { "rows": { "voice": { "choice": "a", "comment": "louder" }, "logos": { "choice": ["one", "three"] }, "feedback": { "comment": "…" }, "cut": {} } }

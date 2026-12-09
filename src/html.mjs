@@ -14,6 +14,20 @@ export const inline = (value) =>
 
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
+/** Links reply rows may carry: http(s), mailto, and T3 thread links (t3-thread://…). */
+export const safeRowUrl = (value) => safeUrl(value) ?? (typeof value === 'string' && /^t3-thread:\/\/[\w./%:-]+$/i.test(value.trim()) ? value.trim() : null);
+
+/** Like inline(), plus markdown links [label](url) with safe URLs; unsafe links stay as plain text. */
+export const inlineLinks = (value) =>
+  String(value ?? '')
+    .split(/(\[[^\]\n]{1,200}\]\([^)\s]{1,2048}\))/)
+    .map((part, i) => {
+      const m = i % 2 ? /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part) : null;
+      const href = m && safeRowUrl(m[2]);
+      return href ? `<a class="uc-link uc-rp-a" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inline(m[1])}</a>` : inline(part);
+    })
+    .join('');
+
 /** Returns a normalized absolute http(s)/mailto URL, or null for anything else (javascript:, data:, relative…). */
 export function safeUrl(value) {
   if (typeof value !== 'string' || !value.trim()) return null;

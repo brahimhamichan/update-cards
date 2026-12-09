@@ -137,6 +137,18 @@ function wireCard(card) {
     updateRows(card);
   });
   form.addEventListener('input', () => updateRows(card));
+  // Reply chips: clicking a picked radio clears it, so a row can go back to "comment only".
+  form.addEventListener('pointerdown', (event) => {
+    const input = event.target.closest?.('.uc-rp-chip')?.querySelector('input[type="radio"]');
+    if (input) input.dataset.ucWas = String(input.checked);
+  });
+  form.addEventListener('click', (event) => {
+    const input = event.target;
+    if (!input.matches?.('.uc-rp-chip input[type="radio"]') || input.dataset.ucWas !== 'true') return;
+    input.checked = false;
+    input.dataset.ucWas = 'false';
+    updateRows(card);
+  });
   card.querySelector('[data-uc-reset]')?.addEventListener('click', () => {
     setState(card, 'idle', '');
     card.querySelector('[data-uc-payload]')?.setAttribute('hidden', '');
