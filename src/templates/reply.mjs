@@ -31,8 +31,8 @@ export function render(card, ctx) {
           return join(
             `<li class="uc-rp-row" data-status="${status}">`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,
-            expandable(`<span class="uc-rp-text">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}</span>`, item.context, `${card.id}-rows`, shotsHtml(item.shots, ctx)),
-            link(item.href, item.linkLabel ?? 'Open', `uc-btn ${status === 'you' ? 'uc-btn-primary' : 'uc-btn-secondary'} uc-rp-btn`),
+            expandable(`<span class="uc-rp-text">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}</span>${item.shots?.length ? `<span class="uc-rp-badge" title="${item.shots.length} screenshot${item.shots.length > 1 ? 's' : ''}">${ICONS.image}<span>${item.shots.length}</span><span class="uc-sr"> screenshot${item.shots.length > 1 ? 's' : ''}</span></span>` : ''}`, item.context, `${card.id}-rows`, shotsHtml(item.shots, ctx)),
+            link(item.href, item.linkLabel ?? 'Open', 'uc-link uc-rp-link'),
             '</li>',
           );
         })

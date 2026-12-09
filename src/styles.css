@@ -435,6 +435,9 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-rp-ask { flex: 1; min-width: 0; }
 .uc-rp-you:has(.uc-rp-more[open]) { align-items: flex-start; }
 .uc-rp-text small { display: block; color: var(--uc-muted); font-size: 12.5px; }
+.uc-rp-badge { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--uc-muted); background: color-mix(in oklab, var(--uc-card-fg) 8%, var(--uc-card)); vertical-align: 1px; }
+.uc-rp-badge .uc-icon { width: 12px; height: 12px; }
+.uc-rp-link { flex: none; font-size: 12px; color: var(--uc-muted); white-space: nowrap; }
 .uc-rp-btn { height: 28px; padding: 0 10px; font-size: 12.5px; flex: none; }
 .uc-rp-you { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: color-mix(in oklab, var(--uc-warning) 12%, var(--uc-card)); border-radius: 9px; padding: 10px 12px; font-size: 13.5px; }
 .uc-rp-list + .uc-rp-you { margin-top: 12px; }
