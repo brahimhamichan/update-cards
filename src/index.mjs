@@ -87,6 +87,7 @@ export function checkWebhookUrl(value) {
 function imageRefs(card) {
   if (card.type === 'image-choice') return card.options.map((o) => [o.id, o.src]);
   if (card.type === 'screenshot-proof') return card.shots.map((s, i) => [`shots[${i}]`, s.src]);
+  if (card.type === 'reply') return (card.items ?? []).flatMap((it, i) => (it.shots ?? []).map((s, j) => [`items[${i}].shots[${j}]`, s.src]));
   if (card.type === 'video-walkthrough' && card.poster) return [['poster', card.poster]];
   return [];
 }
