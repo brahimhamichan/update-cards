@@ -9,7 +9,7 @@ import { loadCard, renderCards, validateCard } from '../src/index.mjs';
 
 const USAGE = `Usage:
   node scripts/render.mjs --config <card.json> [--config <more.json>] --output <file.html|->
-                          [--request-id <id>] [--title <text>] [--strict]
+                          [--request-id <id>] [--title <text>] [--strict] [--demo]
                           [--webhook-env [NAME] | --webhook-file <path.local.json>]
   node scripts/render.mjs --check <card.json>...
 
@@ -17,7 +17,9 @@ Webhook (opt-in; omitted = preview mode that never sends):
   --webhook-env [NAME]   read the URL from env NAME (default UPDATE_CARDS_WEBHOOK_URL)
   --webhook-file PATH    read {"webhookUrl": "..."} from an untracked JSON file
 A request id is generated when a webhook is used without --request-id. The summary printed
-on completion lists mode, requestId, and card ids (never the URL).`;
+on completion lists mode, requestId, and card ids (never the URL).
+Cards that take answers need a webhook, or the user's answers go nowhere. --demo renders them
+without one, for tests and examples only: Send then says "Demo only" and sends nothing.`;
 
 function fail(message) {
   process.stderr.write(`${message}\n`);
@@ -46,6 +48,7 @@ try {
       'webhook-file': { type: 'string' },
       check: { type: 'boolean' },
       strict: { type: 'boolean' },
+      demo: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -99,6 +102,11 @@ try {
   result = renderCards(files.map(loadCard), { webhookUrl, requestId, title: opts.title });
 } catch (error) {
   fail(error.message);
+}
+const answerable = result.cards.filter((c) => c.interactive).map((c) => c.id);
+if (answerable.length && !webhookUrl && !opts.demo) {
+  fail(`Card(s) ${answerable.join(', ')} take answers but have no webhook, so the user's Send would go nowhere ("Demo only").\n` +
+    'Provision one (SKILL.md step 3, references/webhook-lifecycle.md) and pass --webhook-file, or pass --demo for a test card.');
 }
 for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
 if (opts.strict && result.warnings.length) fail('Failing because of warnings (--strict).');

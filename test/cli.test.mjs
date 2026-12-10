@@ -40,7 +40,10 @@ test('preview render writes a file and reports mode', () => {
   const dir = tempDir();
   const card = writeCard(dir, 'c.json', CARDS['yes-no']);
   const out = join(dir, 'o.html');
-  const r = run(['-c', card, '-o', out]);
+  const refused = run(['-c', card, '-o', out]);
+  assert.notEqual(refused.code, 0);
+  assert.match(refused.err, /no webhook/);
+  const r = run(['-c', card, '-o', out, '--demo']);
   assert.equal(r.code, 0, r.err);
   const summary = JSON.parse(r.out);
   assert.equal(summary.mode, 'preview');
@@ -92,13 +95,13 @@ test('multiple configs, --output - and --strict', () => {
   const dir = tempDir();
   const a = writeCard(dir, 'a.json', CARDS['yes-no']);
   const b = writeCard(dir, 'b.json', CARDS['big-text']);
-  const r = run(['-c', a, '-c', b, '-o', '-']);
+  const r = run(['-c', a, '-c', b, '-o', '-', '--demo']);
   assert.equal(r.code, 0, r.err);
   assert.ok(r.out.startsWith('<!doctype html>'));
   assert.deepEqual(JSON.parse(r.err.trim().split('\n').pop()).cards.map((c) => c.id), ['yn', 'bt']);
   const img = writeCard(dir, 'i.json', { type: 'image-choice', id: 'i', title: 'T', options: [{ id: 'a', src: 'missing.svg', alt: 'A' }, { id: 'b', src: 'missing2.svg', alt: 'B' }] });
-  assert.equal(run(['-c', img, '-o', join(dir, 'o.html')]).code, 0);
-  assert.notEqual(run(['-c', img, '-o', join(dir, 'o.html'), '--strict']).code, 0);
+  assert.equal(run(['-c', img, '-o', join(dir, 'o.html'), '--demo']).code, 0);
+  assert.notEqual(run(['-c', img, '-o', join(dir, 'o.html'), '--demo', '--strict']).code, 0);
 });
 
 test('invalid config fails with path-specific error and no output', () => {
