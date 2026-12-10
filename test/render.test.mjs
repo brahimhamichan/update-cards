@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkWebhookUrl, renderCard, renderCards } from '../src/index.mjs';
+import { checkWebhookUrl, renderCard, renderCards, validateCard } from '../src/index.mjs';
 import { esc, inline, jsonForScript, safeUrl } from '../src/html.mjs';
 import { CARDS, ENDPOINT, EXAMPLES, LIVE, TINY_SVG, count, dataBlock, imageChoice, readJson, scriptTags, tempDir, writeImages } from './helpers.mjs';
 import { loadCard } from '../src/index.mjs';
@@ -21,8 +21,12 @@ test('every card type renders; examples render without warnings', () => {
   }
 });
 
+const READONLY_REPLY = { ...CARDS.reply, items: CARDS.reply.items.map((it) => ({ ...it, status: it.status === 'you' ? 'info' : it.status })) };
+
 test('script count: read-only none, input cards exactly one data block + one runtime', () => {
-  for (const name of READONLY) assert.equal(scriptTags(renderCard(CARDS[name]).html), 0, name);
+  for (const name of READONLY) assert.equal(scriptTags(renderCard(name === 'reply' ? READONLY_REPLY : CARDS[name]).html), 0, name);
+  assert.equal(scriptTags(renderCard(CARDS.reply).html), 2, 'a reply with a row that needs the user takes answers');
+  assert.equal(renderCard(CARDS.reply).cards[0].interactive, true);
   const mixed = renderCards([CARDS['bullet-points'], CARDS['yes-no'], CARDS.form]).html;
   assert.equal(scriptTags(mixed), 2);
   assert.equal(count(mixed, 'id="uc-data"'), 1);
@@ -360,4 +364,64 @@ test('reply: rows open one at a time and can show screenshots', () => {
   assert.equal(count(html, 'name="r8-rows"'), 2, 'rows share one details group so only one is open');
   assert.ok(html.includes('class="uc-rp-shots"') && html.includes('data-uc-zoom') && html.includes('data-uc-lightbox'), 'screenshots open the lightbox');
   assert.throws(() => renderCard({ ...card, items: [{ ...card.items[0], shots: [{ src: png }] }] }), /alt/);
+});
+
+test('reply: rows that need the user take answers (chips, multi, comment) and one Send all', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const card = { type: 'reply', id: 'r7', title: 'x', status: '🙋 **Needs you:** x', items: [
+    { id: 'voice', icon: 'audio', text: 'Pick', status: 'you', context: 'Why.\n\n- one\n- two', options: [{ value: 'a', label: 'A', recommended: true }, { value: 'b', label: 'B' }] },
+    { text: 'Shortlist', status: 'you', context: 'Why.', options: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }], multi: true, media: [{ kind: 'image', src: png, alt: 'Logo' }] },
+    { text: 'Free text', status: 'you', context: 'Type.', placeholder: 'Your idea' },
+    { text: 'Shipped', icon: 'check' },
+  ] };
+  const { html, cards } = renderCard(card, LIVE);
+  assert.equal(cards[0].interactive, true);
+  assert.equal(count(html, 'data-uc-row='), 3, 'only rows that need the user take answers');
+  assert.ok(html.includes('type="radio" id="r7~voice~0" name="row~voice~choice" value="a"'));
+  assert.ok(html.includes('type="checkbox" id="r7~2~0" name="row~2~choice" value="x"'), 'rows without an id use their number; multi gives checkboxes');
+  assert.equal(count(html, 'class="uc-input uc-rp-comment"'), 3, 'every answerable row has a comment box');
+  assert.ok(html.includes('placeholder="Your idea"') && html.includes('<ul class="uc-rp-ul"><li>one</li><li>two</li></ul>'));
+  assert.ok(html.includes('class="uc-rp-icon"') && html.includes('data-uc-count') && html.includes('>Send all</button>'));
+  const v = validateCard;
+  assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'done', options: card.items[0].options }] })), /only for rows with status/);
+  assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'you', context: 'c', multi: true }] })), /needs options/);
+  assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'you', context: 'c', icon: '🔥' }] })), /icon/);
+  assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'you', context: 'c', media: [{ kind: 'audio', src: 'ftp://x/a.mp3' }] }] })), /http/);
+});
+
+test('reply: row audio and video inline small local files and allow remote origins in media-src only', () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'a.mp3'), Buffer.alloc(64));
+  const card = { type: 'reply', id: 'r6', title: 'x', status: '🏁 **Settle**', items: [
+    { text: 'Voice', status: 'info', context: 'c', media: [{ kind: 'audio', src: join(dir, 'a.mp3'), caption: 'A' }, { kind: 'video', src: 'https://cdn.example.com/cut.mp4' }] },
+  ] };
+  const { html, warnings, cards } = renderCard(card);
+  assert.deepEqual(warnings, []);
+  assert.equal(cards[0].interactive, false);
+  assert.ok(html.includes('<audio class="uc-rp-audio" controls preload="metadata"') && html.includes('src="data:audio/mpeg;base64,'));
+  assert.ok(html.includes('preload="none"') && html.includes('src="https://cdn.example.com/cut.mp4"'), 'remote video loads only on play');
+  assert.match(html, /media-src data: https:\/\/cdn\.example\.com/);
+});
+
+test('reply: context links ([label](url)) and row links allow http(s), mailto and t3-thread only', () => {
+  const card = { type: 'reply', id: 'r5', title: 'x', status: '🙋 **Needs you:** x', items: [
+    { text: 'A', status: 'you', context: 'See [the PR](https://github.com/o/r/pull/9), [other thread](t3-thread://v2/env/thread-1) and [bad](javascript:alert(1)).', links: [{ label: 'Docs', href: 'https://example.com/docs' }, { label: 'Thread', href: 't3-thread://v2/env/thread-2' }] },
+  ] };
+  const { html } = renderCard(card);
+  assert.ok(html.includes('<a class="uc-link uc-rp-a" href="https://github.com/o/r/pull/9"'));
+  assert.ok(!html.includes('href="t3-thread:'), 'T3 cards cannot open thread links, so they render as chips');
+  assert.equal(count(html, 'class="uc-rp-thread"'), 2);
+  assert.ok(!html.includes('href="javascript:') && html.includes('[bad](javascript:alert(1))'));
+  assert.ok(html.includes('class="uc-rp-links"'));
+  assert.match(JSON.stringify(validateCard({ ...card, items: [{ ...card.items[0], links: [{ label: 'x', href: 'javascript:alert(1)' }] }] })), /t3-thread/);
+});
+
+test('caveman check warns on long titles, rows and context lines', async () => {
+  const { cavemanWarnings } = await import('../src/caveman.mjs');
+  const long = Array(30).fill('word').join(' ');
+  const w = cavemanWarnings({ id: 'c', title: long, items: [{ text: long, context: `- short line\n- ${long}` }] });
+  assert.equal(w.length, 3);
+  assert.match(w[0], /c\/title: 30 words, max 10/);
+  assert.match(w[2], /items\[0\]\.context: 1 line\(s\) over 25 words/);
+  assert.deepEqual(cavemanWarnings({ id: 'ok', title: 'Ship it?', items: [{ text: 'Pick a voice', context: '- A: calm\n- B: bright\n\nPick: A.' }] }), []);
 });

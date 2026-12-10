@@ -431,4 +431,146 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.deepEqual(r.blocked, { calls: 2, open: true }, 'a forbidding frame skips the request and expands in-frame');
     assert.deepEqual(r.final, { open: false, focus: true, videos: 1, same: true, connected: true, paused: true, autoplay: false, moved: [] });
   });
+
+  test('reply: chips and comments fold into rows; Send all needs one answer; picked shows on the closed row', () => {
+    const card = { type: 'reply', id: 'rq', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'voice', text: 'Pick', status: 'you', context: 'c', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+      { id: 'logos', text: 'Shortlist', status: 'you', context: 'c', options: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }], multi: true },
+      { id: 'idea', text: 'Idea', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rq');
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.emptyCalls = fetchCalls.length;
+      results.emptyStatus = $('[data-uc-status]', c).textContent;
+      const pick = $('input[name="row~voice~choice"][value="b"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const box = $('input[name="row~logos~choice"][value="y"]', c); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true }));
+      const t = $('textarea[name="row~voice~comment"]', c); t.value = ' louder '; t.dispatchEvent(new Event('input', { bubbles: true }));
+      const a = $('input[name="row~voice~choice"][value="a"]', c);
+      a.click();
+      results.afterPick = a.checked;
+      a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      a.click();
+      results.afterSecondClick = a.checked;
+      results.voiceTag = $('[data-uc-row="voice"] [data-uc-picked]', c).textContent;
+      pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      results.picked = $('[data-uc-row="voice"] [data-uc-picked]', c).textContent;
+      results.count = $('[data-uc-count]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+      results.type = body().type;
+      results.state = c.dataset.ucState;
+      results.status = $('[data-uc-status]', c).textContent;
+    `);
+    assert.equal(r.emptyCalls, 0);
+    assert.match(r.emptyStatus, /at least one/);
+    assert.equal(r.afterPick, true);
+    assert.equal(r.afterSecondClick, false, 'clicking a picked chip again clears it');
+    assert.equal(r.voiceTag, 'Commented', 'cleared choice keeps the comment');
+    assert.equal(r.picked, 'B + comment');
+    assert.equal(r.count, '2 of 3 answered');
+    assert.equal(r.type, 'reply');
+    assert.deepEqual(r.values, { rows: { voice: { choice: 'b', comment: 'louder' }, logos: { choice: ['y'] }, idea: {} } });
+    assert.equal(r.state, 'sent');
+    assert.match(r.status, /2 of 3 answered/);
+  });
+  test('reply: Next and Cmd/Ctrl+Enter move to the next row without sending; last row focuses Send all', () => {
+    const card = { type: 'reply', id: 'rn', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'done', context: 'info' },
+      { id: 'c', text: 'C', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rn');
+      const open = () => $$('[data-uc-row]', c).filter((row) => $('details', row).open).map((row) => row.dataset.ucRow);
+      results.labels = $$('[data-uc-next]', c).map((b) => b.textContent);
+      $('[data-uc-row="a"] details', c).open = true;
+      $('[data-uc-row="a"] [data-uc-next]', c).click();
+      results.afterNext = open();
+      results.focusC = document.activeElement?.name;
+      const t = $('textarea[name="row~c~comment"]', c); t.value = 'hi'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      press(t, 'Enter', { metaKey: true });
+      results.afterCmd = open();
+      results.focusWrap = document.activeElement?.name;
+      press(document.activeElement, 'Enter', { ctrlKey: true });
+      results.focusSend = document.activeElement?.hasAttribute('data-uc-primary');
+      await sleep();
+      results.calls = fetchCalls.length;
+    `);
+    assert.deepEqual(r.labels, ['Next', 'Done']);
+    assert.deepEqual(r.afterNext, ['c'], 'Next skips rows that need nothing and opens the next answerable row');
+    assert.equal(r.focusC, 'row~c~comment');
+    assert.deepEqual(r.afterCmd, ['a'], 'last row wraps back to an unanswered row');
+    assert.equal(r.focusWrap, 'row~a~choice');
+    assert.equal(r.focusSend, true, 'nothing left: focus moves to Send all');
+    assert.equal(r.calls, 0, 'Cmd/Ctrl+Enter in a row never sends');
+  });
+  test('reply: inputs are saved as drafts and restored from the host; a sent card comes back sent', () => {
+    const card = { type: 'reply', id: 'rd', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rd');
+      const key = Object.keys(localStorage).find((k) => k.startsWith('uc-draft:'));
+      const pick = $('input[name="row~a~choice"][value="2"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const t = $('textarea[name="row~b~comment"]', c); t.value = 'draft text'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(400);
+      const k = Object.keys(localStorage).find((k) => k.startsWith('uc-draft:'));
+      const saved = localStorage.getItem(k);
+      results.saved = JSON.parse(saved).rd.fields.length > 0;
+      pick.checked = false; t.value = '';
+      window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: saved } }, '*');
+      await sleep();
+      results.restoredPick = pick.checked;
+      results.restoredText = t.value;
+      results.tag = $('[data-uc-row="b"] [data-uc-picked]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep(400);
+      const sent = localStorage.getItem(k);
+      c.dataset.ucState = 'idle';
+      window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: sent } }, '*');
+      await sleep();
+      results.state = c.dataset.ucState;
+      results.locked = t.disabled;
+      results.calls = fetchCalls.length;
+    `);
+    assert.equal(r.saved, true);
+    assert.equal(r.restoredPick, true);
+    assert.equal(r.restoredText, 'draft text');
+    assert.equal(r.tag, 'Commented');
+    assert.equal(r.state, 'sent', 'a sent card is restored as sent');
+    assert.equal(r.locked, true);
+    assert.equal(r.calls, 1);
+  });
+
+  test('reply: Snooze clears the pick, moves on, counts apart and sends snoozed: true', () => {
+    const card = { type: 'reply', id: 'snz', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('snz');
+      $('[data-uc-row="a"] details', c).open = true;
+      const pick = $('input[name="row~a~choice"][value="1"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const snooze = $('input[name="row~a~snooze"]', c); snooze.checked = true; snooze.dispatchEvent(new Event('change', { bubbles: true }));
+      results.pickCleared = !pick.checked;
+      results.open = $$('[data-uc-row]', c).filter((row) => $('details', row).open).map((row) => row.dataset.ucRow);
+      results.tag = $('[data-uc-row="a"] [data-uc-picked]', c).textContent;
+      const t = $('textarea[name="row~b~comment"]', c); t.value = 'ok'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      results.count = $('[data-uc-count]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+      results.status = $('[data-uc-status]', c).textContent;
+    `);
+    assert.equal(r.pickCleared, true);
+    assert.deepEqual(r.open, ['b']);
+    assert.equal(r.tag, 'Snoozed');
+    assert.equal(r.count, '1 of 2 answered · 1 snoozed');
+    assert.deepEqual(r.values, { rows: { a: { snoozed: true }, b: { comment: 'ok' } } });
+    assert.match(r.status, /1 of 2 answered · 1 snoozed/);
+  });
 });

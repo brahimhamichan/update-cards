@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildPayload, RESPONSE_SCHEMA, RESPONSE_VERSION } from '../src/index.mjs';
-import { collectValues, sendPayload } from '../src/client/core.mjs';
+import { buildPayload, groupRows, RESPONSE_SCHEMA, RESPONSE_VERSION } from '../src/index.mjs';
+import { answeredRows, collectValues, sendPayload } from '../src/client/core.mjs';
 
 test('buildPayload envelope', () => {
   const now = new Date('2026-01-02T03:04:05.678Z');
@@ -67,4 +67,10 @@ test('form field names matching object properties keep their submitted values', 
 
 test('sendPayload propagates fetch failures', async () => {
   await assert.rejects(sendPayload('https://x.test', {}, async () => { throw new TypeError('network'); }), /network/);
+});
+
+test('groupRows folds reply row answers; skipped rows stay as {}', () => {
+  const g = groupRows({ 'row~voice~choice': 'a', 'row~voice~comment': '', 'row~2~choice': ['x'], 'row~2~comment': 'ok', 'row~3~comment': '', 'row~4~choice': null, note: 'n' });
+  assert.deepEqual(g, { rows: { voice: { choice: 'a' }, 2: { choice: ['x'], comment: 'ok' }, 3: {}, 4: {} }, note: 'n' });
+  assert.equal(answeredRows(g), 2);
 });

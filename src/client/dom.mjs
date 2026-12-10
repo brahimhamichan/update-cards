@@ -11,6 +11,75 @@ const STATUS = {
 const data = JSON.parse(document.getElementById('uc-data')?.textContent || '{}');
 const endpoint = typeof data.endpoint === 'string' && data.endpoint ? data.endpoint : null;
 
+// Drafts: every input is saved as it changes, so a card that is reloaded or re-mounted (scrolled away, thread switched)
+// comes back filled in, and a sent card comes back sent. Cards run in an opaque-origin sandbox where localStorage
+// throws, so the frame also posts its state to the host (T3 keeps it per render and posts it back on load).
+const STATE_SAVE = 't3/notifications/state-changed';
+const STATE_LOAD = 't3/notifications/state';
+const framed = window.parent !== window;
+const storage = (() => {
+  try {
+    const s = window.localStorage;
+    s.getItem('uc');
+    return s;
+  } catch {
+    return null;
+  }
+})();
+const draftKey = `uc-draft:${data.requestId || document.title}`;
+let drafts = {};
+try {
+  drafts = JSON.parse(storage?.getItem(draftKey) || '{}') || {};
+} catch {}
+let saveTimer;
+function saveDrafts() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const state = JSON.stringify(drafts);
+    try {
+      storage?.setItem(draftKey, state);
+    } catch {}
+    if (framed) window.parent.postMessage({ jsonrpc: '2.0', method: STATE_SAVE, params: { state } }, '*');
+  }, 250);
+}
+
+function snapshot(card) {
+  const form = card.querySelector('form');
+  const fields = [...form.elements].filter((el) => el.name && el.type !== 'button' && el.type !== 'submit').map((el) => (el.type === 'radio' || el.type === 'checkbox' ? [el.name, el.value, el.checked] : [el.name, el.value]));
+  const state = card.dataset.ucState === 'sent' ? 'sent' : undefined;
+  drafts[card.dataset.ucCard] = { fields, state, status: state && card.querySelector('[data-uc-status]')?.textContent };
+  saveDrafts();
+}
+
+function restore(card) {
+  const draft = drafts[card.dataset.ucCard];
+  const form = card.querySelector('form');
+  if (!draft || !form || card.dataset.ucState === 'sending') return;
+  for (const [name, value, checked] of draft.fields ?? []) {
+    for (const el of form.elements) {
+      if (el.name !== name) continue;
+      if (el.type === 'radio' || el.type === 'checkbox') {
+        if (el.value === value) el.checked = Boolean(checked);
+      } else if (el.type !== 'file') el.value = value;
+    }
+  }
+  checkGroups(form);
+  updateProgress(card);
+  updateRows(card);
+  if (draft.state === 'sent') setState(card, 'sent', draft.status);
+}
+
+window.addEventListener('message', (event) => {
+  const d = event.data;
+  if (event.source !== window.parent || d?.jsonrpc !== '2.0' || d.method !== STATE_LOAD || typeof d.params?.state !== 'string') return;
+  try {
+    drafts = JSON.parse(d.params.state) || {};
+  } catch {
+    return;
+  }
+  document.querySelectorAll('[data-uc-card]').forEach(restore);
+});
+
 const quote = (text) => (text ? `“${text}”` : '');
 
 function describe(card, values, trigger) {
@@ -20,6 +89,11 @@ function describe(card, values, trigger) {
     return quote(input?.dataset.ucLabel);
   }
   if (card.dataset.ucType === 'checklist') return `${values.checked.length} of ${values.checked.length + values.unchecked.length} checked`;
+  if (values.rows) {
+    const all = Object.values(values.rows);
+    const z = all.filter((r) => r.snoozed).length;
+    return `${answeredRows(values) - z} of ${all.length} answered${z ? ` · ${z} snoozed` : ''}`;
+  }
   return '';
 }
 
@@ -68,7 +142,14 @@ async function respond(card, form, trigger) {
   checkGroups(form);
   if (!form.reportValidity()) return;
 
-  const values = collectValues(readControls(form));
+  let values = collectValues(readControls(form));
+  if (card.dataset.ucType === 'reply') {
+    values = groupRows(values);
+    if (!answeredRows(values)) {
+      setState(card, 'idle', 'Answer, comment on or snooze at least one item first.');
+      return;
+    }
+  }
   if (trigger?.dataset.ucValue) values.answer = trigger.dataset.ucValue;
   if (card.dataset.ucType === 'checklist') {
     const all = [...form.querySelectorAll('input[name="checked"]')].map((el) => el.value);
@@ -98,6 +179,7 @@ async function respond(card, form, trigger) {
   try {
     await sendPayload(endpoint, payload);
     setState(card, 'sent', STATUS.sent(what));
+    snapshot(card);
   } catch {
     setState(card, 'error', STATUS.error);
     trigger?.focus(); // controls were disabled while sending; give keyboard users their place back
@@ -109,12 +191,21 @@ function wireCard(card) {
   if (!form) return;
   form.addEventListener('submit', (event) => event.preventDefault());
   form.addEventListener('click', (event) => {
+    const next = event.target.closest('[data-uc-next]');
+    if (next) return nextRow(card, next.closest('[data-uc-row]'));
     const trigger = event.target.closest('[data-uc-action]');
     if (trigger && form.contains(trigger)) respond(card, form, trigger);
   });
   form.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || event.isComposing) return;
     const el = event.target;
+    // Inside a reply row, ⌘/Ctrl+Enter (or Enter on a chip) moves to the next row; only "Send all" sends.
+    const row = el.closest?.('[data-uc-row]');
+    if (row && (event.metaKey || event.ctrlKey || el.matches('.uc-rp-chip input'))) {
+      event.preventDefault();
+      nextRow(card, row);
+      return;
+    }
     const isTextarea = el.tagName === 'TEXTAREA';
     if (isTextarea && !(event.metaKey || event.ctrlKey)) return; // plain Enter keeps the newline
     if (!isTextarea && (el.tagName !== 'INPUT' || ['checkbox', 'button', 'submit'].includes(el.type))) return;
@@ -123,16 +214,92 @@ function wireCard(card) {
     event.preventDefault();
     respond(card, form, primary);
   });
-  form.addEventListener('change', () => {
+  form.addEventListener('change', (event) => {
+    const row = event.target.closest?.('[data-uc-row]');
+    if (row && event.target.matches('[data-uc-snooze]') && event.target.checked) {
+      row.querySelectorAll('.uc-rp-chip input:checked').forEach((el) => (el.checked = false));
+      updateRows(card);
+      nextRow(card, row);
+    } else if (row && event.target.matches('.uc-rp-chip input') && event.target.checked) {
+      const snooze = row.querySelector('[data-uc-snooze]');
+      if (snooze) snooze.checked = false;
+    }
     checkGroups(form);
     updateProgress(card);
+    updateRows(card);
+    snapshot(card);
+  });
+  form.addEventListener('input', () => {
+    updateRows(card);
+    snapshot(card);
+  });
+  // Reply chips: clicking a picked radio clears it, so a row can go back to "comment only".
+  form.addEventListener('pointerdown', (event) => {
+    const input = event.target.closest?.('.uc-rp-chip')?.querySelector('input[type="radio"]');
+    if (input) input.dataset.ucWas = String(input.checked);
+  });
+  form.addEventListener('click', (event) => {
+    const input = event.target;
+    if (!input.matches?.('.uc-rp-chip input[type="radio"]') || input.dataset.ucWas !== 'true') return;
+    input.checked = false;
+    input.dataset.ucWas = 'false';
+    updateRows(card);
+    snapshot(card);
   });
   card.querySelector('[data-uc-reset]')?.addEventListener('click', () => {
     setState(card, 'idle', '');
     card.querySelector('[data-uc-payload]')?.setAttribute('hidden', '');
     card.querySelectorAll('[data-uc-chosen]').forEach((el) => el.removeAttribute('data-uc-chosen'));
   });
+  if (!isMac) card.querySelectorAll('[data-uc-kbd]').forEach((el) => (el.textContent = 'Ctrl+↵'));
   updateProgress(card);
+  updateRows(card);
+  restore(card);
+}
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** Close this row and open the next unanswered row (wrapping to earlier ones); all answered: focus "Send all". */
+function nextRow(card, row) {
+  const rows = [...card.querySelectorAll('[data-uc-row]')];
+  const i = rows.indexOf(row);
+  const open = (r) => !r.hasAttribute('data-answered');
+  const target = rows.slice(i + 1).find(open) ?? rows.slice(0, i).find(open);
+  row.querySelector('details')?.removeAttribute('open');
+  if (!target) {
+    const send = card.querySelector('[data-uc-primary]');
+    send?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return send?.focus({ preventScroll: true });
+  }
+  const details = target.querySelector('details');
+  if (details) details.open = true;
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  (target.querySelector('.uc-rp-chip input:checked') ?? target.querySelector('.uc-rp-chip input, textarea'))?.focus({ preventScroll: true });
+}
+
+/** Reply rows: show the picked answer on the closed row, mark answered rows, and count them next to "Send all". */
+function updateRows(card) {
+  const rows = [...card.querySelectorAll('[data-uc-row]')];
+  if (!rows.length) return;
+  let answered = 0;
+  let snoozed = 0;
+  for (const row of rows) {
+    const snooze = row.querySelector('[data-uc-snooze]')?.checked;
+    const picked = [...row.querySelectorAll('.uc-rp-chip input:checked')].map((el) => el.dataset.ucLabel);
+    const comment = row.querySelector('textarea')?.value.trim();
+    const text = [snooze ? 'Snoozed' : picked.join(', '), comment && (snooze || picked.length ? '+ comment' : 'Commented')].filter(Boolean).join(' ');
+    row.toggleAttribute('data-snoozed', Boolean(snooze));
+    if (snooze) snoozed++;
+    const tag = row.querySelector('[data-uc-picked]');
+    if (tag) {
+      tag.textContent = text;
+      tag.hidden = !text;
+    }
+    row.toggleAttribute('data-answered', Boolean(text));
+    if (text && !snooze) answered++;
+  }
+  const count = card.querySelector('[data-uc-count]');
+  if (count) count.textContent = `${answered} of ${rows.length} answered${snoozed ? ` · ${snoozed} snoozed` : ''}`;
 }
 
 /** Checklist meter: "n of N", segment fill, and a done state when everything is checked. */
@@ -147,3 +314,5 @@ function updateProgress(card) {
 }
 
 document.querySelectorAll('[data-uc-card]').forEach(wireCard);
+// Ask the host for this render's saved state (T3 answers with STATE_LOAD; other hosts ignore it).
+if (framed) window.parent.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state-request', params: {} }, '*');

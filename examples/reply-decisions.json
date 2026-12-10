@@ -2,34 +2,85 @@
   "type": "reply",
   "id": "reply-decisions",
   "status": "🙋 **Needs you:** 4 decisions",
-  "title": "Four things wait on you, most important first",
-  "body": "Click a row for context. A picture badge means screenshots inside.",
+  "title": "4 decisions, most important first",
+  "body": "Open a row. Pick or type. Next, then Send all.",
   "items": [
     {
+      "id": "archive",
+      "icon": "image",
       "text": "Edrick: archive 84 old draft images?",
       "detail": "Reply button or archive",
       "status": "you",
-      "context": "Andra sent Edrick's card (080 We're Looking For, Supplements) back for finals on a red background. It holds 84 draft PNGs from 11-27, none approved or live. On round 3 he has no Remove button, only a small Archive icon per tile (hides, undoable, nothing deleted).\n\nbutton: I add 'Archive all of this version' so Edrick does it himself. archive: an admin archives all 84 now. My pick: button, since only he knows which are final."
+      "context": "- Edrick's card (080 We're Looking For) is back for finals.\n- 84 draft images from 11-27. None approved or live.\n- He has no Remove button, only a small Archive icon per tile. Archive hides, can undo.\n\n- Button: I add \"Archive all of this version\". Edrick does it.\n- Archive now: an admin archives all 84 today.\n\nPick: Button. Only he knows which are final.",
+      "options": [
+        {
+          "value": "button",
+          "label": "Button",
+          "recommended": true
+        },
+        {
+          "value": "archive",
+          "label": "Archive now"
+        }
+      ]
     },
     {
+      "id": "interviews",
+      "icon": "user",
       "text": "Group interviews: Daniel's automation or HQ?",
       "detail": "Reply Daniel's or HQ",
       "status": "you",
-      "context": "Oliver's dialer hiring list needs a hiring form (exists in HQ Hiring), an Accept/Reject button (Reject exists, one-click Accept missing), auto-add to group interview and reminders (missing). Daniel already built a group-interview automation and asked which to use. Oliver's group interviews are Tuesday 2pm ET.\n\nMy pick: Daniel's. HQ adds an Accept button that moves the candidate to Group interview and sends name, email, phone and job to Daniel's automation by webhook. Needs Daniel's trigger URL."
+      "context": "- Oliver's dialer hiring needs: form (have), Accept button (missing), auto-add to group interview + reminders (missing).\n- Daniel already built a group-interview automation.\n- Group interviews: Tuesday 2pm ET.\n\n- Daniel's: HQ Accept button sends the candidate to his automation. Needs his trigger URL.\n- HQ: we build interviews and reminders in HQ.\n\nPick: Daniel's. Already built, faster.",
+      "options": [
+        {
+          "value": "daniel",
+          "label": "Daniel's",
+          "recommended": true
+        },
+        {
+          "value": "hq",
+          "label": "HQ"
+        }
+      ]
     },
     {
+      "id": "broll",
+      "icon": "code",
       "text": "Review the B-roll naming tab (Laetitia)",
       "detail": "Nothing merged",
       "status": "you",
       "href": "https://github.com/Movesmethod-LLC/movesmethod-hq/pull/1441",
       "linkLabel": "PR #1441",
-      "context": "Library › Footage › Naming: the AI suggests an SOP name and fields for each untagged frame.io shoot, Laetitia's team edits and approves. Writing back to frame.io is off by default; test mode writes to one chosen file.\n\nTwo things from you: review the PR, and add HQ's frame.io login to the projects Content Team and B-Rolls & Assets Library (HQ is refused on both today)."
+      "context": "- New tab: Library › Footage › Naming.\n- AI names each untagged frame.io shoot. Laetitia's team edits and approves.\n- Writing to frame.io is off by default. Test mode writes one file.\n\n- Approved: I merge and ship.\n- Changes: say what in the comment.\n\nAlso needed: add HQ's frame.io login to Content Team and B-Rolls & Assets Library.",
+      "options": [
+        {
+          "value": "approve",
+          "label": "Approved"
+        },
+        {
+          "value": "changes",
+          "label": "Changes"
+        }
+      ]
     },
     {
+      "id": "dashboard",
+      "icon": "chart",
       "text": "Sarah: build a manager dashboard in AI Coach?",
       "detail": "Reply yes or no",
       "status": "you",
-      "context": "Sarah Larson (coach) posted a Loom of a Claude artifact: a manager overview with a coach scorecard, retention vs the 30% target, at-risk clients, call QC, PIPs and weekly reports, on snapshots of HQ and RetainOS data.\n\nAI Coach already has per-coach and pod views, call QC, at-risk alerts, SR packs, coach reports and a daily digest. Missing: one manager page per coach, retention per coach, PIP tracking, a weekly manager report.\n\nyes: the AI Coach thread builds a Leads-only Management page live off our data, scorecard first, then PIPs, then weekly report. PIPs are about people's performance, so I wait for your yes. no: I tell her thanks, not now."
+      "context": "- Sarah (coach) sent a Loom of a manager dashboard she built in Claude.\n- It shows: coach scorecard, retention vs 30% target, at-risk clients, call QC, PIPs, weekly report.\n- AI Coach has most of it. Missing: one manager page per coach, retention per coach, PIPs, weekly manager report.\n\n- Yes: we build a Leads-only Management page. Scorecard first, then PIPs, then weekly report.\n- No: I thank her, not now.\n\nPIPs touch people's jobs, so this needs your yes.",
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes"
+        },
+        {
+          "value": "no",
+          "label": "No"
+        }
+      ]
     }
-  ]
+  ],
+  "submitLabel": "Send all"
 }

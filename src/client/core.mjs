@@ -45,6 +45,34 @@ export function collectValues(controls) {
   return { ...values };
 }
 
+/**
+ * Reply cards: fold flat `row~<id>~choice|comment|snooze` values into `{ rows: { <id>: { choice?, comment?, snoozed? } }, note? }`.
+ * `snoozed: true` means "not now": the agent asks again in its next batch.
+ * Every answerable row appears; a skipped row is `{}`. Radio rows give a string (or no key), multi rows an array.
+ */
+export function groupRows(values) {
+  const rows = {};
+  const rest = {};
+  for (const [key, value] of Object.entries(values)) {
+    const m = /^row~(.+)~(choice|comment|snooze)$/.exec(key);
+    if (!m) {
+      rest[key] = value;
+      continue;
+    }
+    const row = (rows[m[1]] ??= {});
+    if (m[2] === 'snooze') {
+      if (value === true) row.snoozed = true;
+      continue;
+    }
+    const empty = value == null || value === '' || (Array.isArray(value) && !value.length);
+    if (!empty) row[m[2]] = value;
+  }
+  return { rows, ...rest };
+}
+
+/** Count rows with a choice, a comment or a snooze. */
+export const answeredRows = (grouped) => Object.values(grouped.rows ?? {}).filter((r) => Object.keys(r).length).length;
+
 /** POST as a CORS-simple request: no preflight, opaque response, so success only means "handed to the network". */
 export function sendPayload(endpoint, payload, fetchImpl = fetch) {
   return fetchImpl(endpoint, {

@@ -4,7 +4,8 @@ import { readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA_IMAGE, esc, hasScheme, jsonForScript, safeWebUrl } from './html.mjs';
-import { assertValidCard, CARD_TYPES, INPUT_TYPES, validateCard } from './schema.mjs';
+import { cavemanWarnings } from './caveman.mjs';
+import { assertValidCard, CARD_TYPES, INPUT_TYPES, isInteractive, validateCard } from './schema.mjs';
 import { LIGHTBOX } from './templates/shared.mjs';
 import * as appNameChoice from './templates/app-name-choice.mjs';
 import * as bigText from './templates/big-text.mjs';
@@ -19,8 +20,8 @@ import * as screenshotProof from './templates/screenshot-proof.mjs';
 import * as videoWalkthrough from './templates/video-walkthrough.mjs';
 import * as yesNo from './templates/yes-no.mjs';
 
-export { CARD_TYPES, INPUT_TYPES, validateCard, assertValidCard };
-export { buildPayload, RESPONSE_SCHEMA, RESPONSE_VERSION } from './client/core.mjs';
+export { CARD_TYPES, INPUT_TYPES, isInteractive, validateCard, assertValidCard };
+export { buildPayload, groupRows, RESPONSE_SCHEMA, RESPONSE_VERSION } from './client/core.mjs';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = {
@@ -41,6 +42,7 @@ const TEMPLATES = {
 const IMAGE_TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif' };
 const VIDEO_TYPES = { '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg' };
 const MAX_IMAGE_BYTES = 350_000; // base64 adds ~33%; T3 caps documents at 512k characters
+const AUDIO_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.webm': 'audio/webm' };
 const MAX_VIDEO_BYTES = 350_000; // same budget: only tiny clips are inlined; host longer videos over https
 const MAX_HTML_CHARS = 512_000;
 const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/;
@@ -87,7 +89,11 @@ export function checkWebhookUrl(value) {
 function imageRefs(card) {
   if (card.type === 'image-choice') return card.options.map((o) => [o.id, o.src]);
   if (card.type === 'screenshot-proof') return card.shots.map((s, i) => [`shots[${i}]`, s.src]);
-  if (card.type === 'reply') return (card.items ?? []).flatMap((it, i) => (it.shots ?? []).map((s, j) => [`items[${i}].shots[${j}]`, s.src]));
+  if (card.type === 'reply')
+    return (card.items ?? []).flatMap((it, i) => [
+      ...(it.shots ?? []).map((s, j) => [`items[${i}].shots[${j}]`, s.src]),
+      ...(it.media ?? []).flatMap((m, j) => [m.kind === 'image' && [`items[${i}].media[${j}]`, m.src], m.poster && [`items[${i}].media[${j}].poster`, m.poster]].filter(Boolean)),
+    ]);
   if (card.type === 'video-walkthrough' && card.poster) return [['poster', card.poster]];
   return [];
 }
@@ -132,29 +138,39 @@ function resolveImages(cards, baseDir, warnings) {
   return images;
 }
 
+/** Every playable file a card shows, as [label, src, kind, mimeType] (walkthrough video, reply row video and audio). */
+function playableRefs(card) {
+  if (card.type === 'video-walkthrough') return [['src', card.src, 'video', card.mimeType]];
+  if (card.type === 'reply') return (card.items ?? []).flatMap((it, i) => (it.media ?? []).filter((m) => m.kind !== 'image').map((m, j) => [`items[${i}].media[${j}]`, m.src, m.kind]));
+  return [];
+}
+
 /**
- * Resolve walkthrough videos: http(s) URLs stay remote (their origin is allowed by media-src); small local files are inlined.
+ * Resolve videos and audio: http(s) URLs stay remote (their origin is allowed by media-src); small local files are inlined.
  * Returns the per-src map and the exact media-src sources the document needs.
  */
 function resolveVideos(cards, baseDir, warnings) {
   const videos = new Map();
   const sources = new Set();
   for (const card of cards) {
-    if (card.type !== 'video-walkthrough' || videos.has(card.src)) continue;
-    const remote = hasScheme(card.src) && safeWebUrl(card.src);
-    if (remote) {
-      const ext = extname(new URL(remote).pathname).toLowerCase();
-      videos.set(card.src, { url: remote, href: remote, type: card.mimeType ?? VIDEO_TYPES[ext] });
-      sources.add(new URL(remote).origin);
-      continue;
-    }
-    const file = hasScheme(card.src) ? { reason: 'only http(s) or local videos are supported' } : inlineFile(card.src, baseDir, VIDEO_TYPES, MAX_VIDEO_BYTES, 'video');
-    if (file.dataUri) {
-      videos.set(card.src, { url: file.dataUri, type: card.mimeType ?? file.type });
-      sources.add('data:');
-    } else {
-      warnings.push(`${card.id}/src: ${file.reason}${/larger/.test(file.reason) ? '; host it and use an https URL' : ''}`);
-      videos.set(card.src, { missing: true });
+    for (const [label, src, kind, mimeType] of playableRefs(card)) {
+      if (videos.has(src)) continue;
+      const types = kind === 'audio' ? AUDIO_TYPES : VIDEO_TYPES;
+      const remote = hasScheme(src) && safeWebUrl(src);
+      if (remote) {
+        const ext = extname(new URL(remote).pathname).toLowerCase();
+        videos.set(src, { url: remote, href: remote, type: mimeType ?? types[ext] });
+        sources.add(new URL(remote).origin);
+        continue;
+      }
+      const file = hasScheme(src) ? { reason: `only http(s) or local ${kind} files are supported` } : inlineFile(src, baseDir, types, MAX_VIDEO_BYTES, kind);
+      if (file.dataUri) {
+        videos.set(src, { url: file.dataUri, type: mimeType ?? file.type });
+        sources.add('data:');
+      } else {
+        warnings.push(`${card.id}/${label}: ${file.reason}${/larger/.test(file.reason) ? '; host it and use an https URL' : ''}`);
+        videos.set(src, { missing: true });
+      }
     }
   }
   return { videos, mediaSrc: [...sources] };
@@ -186,12 +202,12 @@ export function renderCards(input, options = {}) {
   if (!requestId) throw new Error('requestId is required when a webhookUrl is set, so callbacks can be matched and deduplicated.');
   if (!REQUEST_ID.test(requestId)) throw new Error('requestId must use letters, digits, and _ . : - (max 96).');
 
-  const warnings = [];
+  const warnings = cards.flatMap(cavemanWarnings);
   const baseDir = options.baseDir ?? process.cwd();
   const { videos, mediaSrc } = resolveVideos(cards, baseDir, warnings);
   const ctx = { live: Boolean(endpoint), images: resolveImages(cards, baseDir, warnings), videos };
   const body = cards.map((card) => TEMPLATES[card.type].render(card, ctx)).join('\n');
-  const needsScript = cards.some((c) => INPUT_TYPES.includes(c.type));
+  const needsScript = cards.some(isInteractive);
   // Markup markers contain `<`/`"`, which escaped config text can never produce.
   const hasGallery = body.includes('<button type="button" class="uc-view" data-uc-zoom');
   const needsMedia = hasGallery || body.includes('" data-uc-fullscreen>');
@@ -230,7 +246,7 @@ export function renderCards(input, options = {}) {
     html,
     mode: endpoint ? 'live' : 'preview',
     requestId,
-    cards: cards.map((c) => ({ id: c.id, type: c.type, interactive: INPUT_TYPES.includes(c.type) })),
+    cards: cards.map((c) => ({ id: c.id, type: c.type, interactive: isInteractive(c) })),
     warnings,
   };
 }
@@ -258,5 +274,10 @@ export function loadCard(file) {
   if (config?.type === 'image-choice') list(config.options).forEach((o) => localize(o, 'src'));
   if (config?.type === 'screenshot-proof') list(config.shots).forEach((s) => localize(s, 'src'));
   if (config?.type === 'video-walkthrough') ['src', 'poster'].forEach((key) => localize(config, key));
+  if (config?.type === 'reply')
+    list(config.items).forEach((it) => {
+      list(it?.shots).forEach((s) => localize(s, 'src'));
+      list(it?.media).forEach((m) => ['src', 'poster'].forEach((key) => localize(m, key)));
+    });
   return config;
 }
