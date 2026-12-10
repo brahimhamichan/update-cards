@@ -237,6 +237,7 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 [data-uc-state="demo"] .uc-status { color: color-mix(in oklab, var(--uc-warning) 60%, var(--uc-card-fg)); font-weight: 550; }
 @keyframes uc-spin { to { transform: rotate(360deg); } }
 
+.uc-copy-text { margin-top: 10px; width: 100%; font-family: var(--uc-mono); font-size: 12px; resize: vertical; }
 .uc-payload { margin-top: 12px; font-size: 12px; }
 .uc-payload summary, .uc-more summary, .uc-reveal summary {
   cursor: pointer; width: fit-content;

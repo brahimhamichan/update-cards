@@ -73,6 +73,24 @@ export function groupRows(values) {
 /** Count rows with a choice, a comment or a snooze. */
 export const answeredRows = (grouped) => Object.values(grouped.rows ?? {}).filter((r) => Object.keys(r).length).length;
 
+/** Marker that opens pasted answers, so the agent knows the card failed to send them. */
+export const HANDOFF_MARK = '[Card answers, copied by hand';
+
+/**
+ * Text the user pastes into the chat when a card can't send: a note telling the agent the card failed (so it fixes
+ * the cause), the answers in words, and the raw payload the webhook would have carried.
+ */
+export function handoffText({ title, reason, lines = [], payload }) {
+  return [
+    `${HANDOFF_MARK}: the card couldn't send them (${reason}). Agent: treat these as my answers, then fix what stopped the card from sending before you send another card.]`,
+    '',
+    ...(title ? [title] : []),
+    ...lines,
+    '',
+    `Raw: ${JSON.stringify(payload)}`,
+  ].join('\n');
+}
+
 /** POST as a CORS-simple request: no preflight, opaque response, so success only means "handed to the network". */
 export function sendPayload(endpoint, payload, fetchImpl = fetch) {
   return fetchImpl(endpoint, {
