@@ -125,7 +125,7 @@ const SCHEMAS = {
   },
   reply: {
     status: req(str(120)),
-    items: arr(obj({ text: req(str(140)), detail: str(200), context: str(1200), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 8),
+    items: arr(obj({ text: req(str(140)), detail: str(200), context: str(1200), shots: arr(obj({ src: req(image()), alt: req(str(160)), caption: str(160) }), 1, 3), status: oneOf('done', 'you', 'blocked', 'info'), ...linkFields }), 1, 12),
     ask: obj({ text: req(str(160)), context: str(1200), ...linkFields }),
   },
   'big-text': {

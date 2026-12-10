@@ -7,7 +7,14 @@ description: Render reusable HTML cards in T3 for next actions, decisions, forms
 
 Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everything lives in this skill directory: `scripts/render.mjs` (CLI, Node 22+), `examples/*.json` (one starter config per card type), and `src/` (renderer API: `renderCards`, `validateCard`).
 
-**Every reply with an ask or 2+ items:** render a `reply` card (`status` first, the same line as the text reply, then headline, 1-2 lines, `ask` for one thing the user must do, or `items` rows with `status: you` for several). Put it above the text reply card; links in `ask`/items become buttons.
+**Every reply with an ask or 2+ items:** render a `reply` card above the text reply. Put `status` first (the same line as the text reply), then the headline and 1-2 lines. For one ask, use `ask`, which is the only primary button.
+**2+ things to review or answer** (decision lists, "what needs my attention", sweeps): start from `examples/reply-decisions.json`, with one `items` row per thing:
+- Put the most important first, up to 12 rows. Row numbers match the `1️⃣ 2️⃣` list under `➡️ You:` in the text reply, in the same order.
+- `text` holds the question. `detail` holds the one-word replies ("Reply yes or no"), and each You line repeats them.
+- A row with status `you` needs `context` (≤1200 chars): what it is, why you ask, what each answer does, and your pick.
+- Add `shots` (1-3 screenshots) when a visual helps him decide. Use jpg at about 900px, under ~350 kB each, with no customer data or secrets.
+- `href` is a quiet text link; add no other buttons.
+Never re-render a card he has already seen unless an ask changed.
 
 **Default for status updates and asks:** when the user asks for a status update, or the agent needs something from them, lead with a `problem-solution` card (one item per problem; set `ask` on items that need them). Add a `yes-no`/`form` card under it when they must answer.
 
@@ -23,6 +30,7 @@ Use cards only in T3 (where `html_preview`/`html_render` exist) and only when th
 | Choose among images or logos | `image-choice` | `examples/image-choice.json` |
 | Choose a name | `app-name-choice` | `examples/app-name-choice.json` |
 | The reply itself: result + what you must do | `reply` | `examples/reply.json` |
+| Several things to review or answer at once | `reply` with `items` | `examples/reply-decisions.json` |
 | Status update or ask: what broke, what fixes it, what you need | `problem-solution` | `examples/problem-solution.json` |
 | Nothing — status update (FYI) | `bullet-points` | `examples/bullet-points.json` |
 | Nothing — one key number/outcome | `big-text` | `examples/big-text.json` |

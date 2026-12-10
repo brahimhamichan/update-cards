@@ -341,11 +341,23 @@ test('reply: headline without eyebrow, rows with status and buttons, You bar onl
 
 test('reply: rows that need the user (and the You bar) open to their context', () => {
   const { html } = renderCard(CARDS.reply);
-  assert.equal(count(html, '<details class="uc-rp-more">'), 2, 'the you row and the ask expand; the done row does not');
+  assert.equal(count(html, '<details class="uc-rp-more"'), 2, 'the you row and the ask expand; the done row does not');
   assert.ok(html.includes('<p class="uc-rp-p">Why it is asked.</p><p class="uc-rp-p">What <code>yes</code> does.</p>'));
   assert.ok(html.includes('The unstuck PR adds voiceovers.'));
   const card = (extra) => ({ type: 'reply', id: 'r9', title: 'x', status: '🙋 **Needs you:** x', ...extra });
   assert.throws(() => renderCard(card({ items: [{ text: 'A', status: 'you' }] })), /items\[0\]\.context/);
   assert.throws(() => renderCard(card({ ask: { text: 'A' } })), /ask\.context/);
-  assert.ok(!renderCard(card({ items: [{ text: 'A', status: 'done' }, { text: 'B', status: 'info' }] })).html.includes('<details class="uc-rp-more">'), 'done rows need no context');
+  assert.ok(!renderCard(card({ items: [{ text: 'A', status: 'done' }, { text: 'B', status: 'info' }] })).html.includes('<details class="uc-rp-more"'), 'done rows need no context');
+});
+
+test('reply: rows open one at a time and can show screenshots', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const card = { type: 'reply', id: 'r8', title: 'x', status: '🙋 **Needs you:** x', items: [
+    { text: 'A', status: 'you', context: 'Why.', shots: [{ src: png, alt: 'Shot A', caption: 'Cap' }] },
+    { text: 'B', status: 'you', context: 'Why.' },
+  ] };
+  const { html } = renderCard(card);
+  assert.equal(count(html, 'name="r8-rows"'), 2, 'rows share one details group so only one is open');
+  assert.ok(html.includes('class="uc-rp-shots"') && html.includes('data-uc-zoom') && html.includes('data-uc-lightbox'), 'screenshots open the lightbox');
+  assert.throws(() => renderCard({ ...card, items: [{ ...card.items[0], shots: [{ src: png }] }] }), /alt/);
 });
