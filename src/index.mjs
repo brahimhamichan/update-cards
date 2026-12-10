@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA_IMAGE, esc, hasScheme, jsonForScript, safeWebUrl } from './html.mjs';
+import { cavemanWarnings } from './caveman.mjs';
 import { assertValidCard, CARD_TYPES, INPUT_TYPES, isInteractive, validateCard } from './schema.mjs';
 import { LIGHTBOX } from './templates/shared.mjs';
 import * as appNameChoice from './templates/app-name-choice.mjs';
@@ -201,7 +202,7 @@ export function renderCards(input, options = {}) {
   if (!requestId) throw new Error('requestId is required when a webhookUrl is set, so callbacks can be matched and deduplicated.');
   if (!REQUEST_ID.test(requestId)) throw new Error('requestId must use letters, digits, and _ . : - (max 96).');
 
-  const warnings = [];
+  const warnings = cards.flatMap(cavemanWarnings);
   const baseDir = options.baseDir ?? process.cwd();
   const { videos, mediaSrc } = resolveVideos(cards, baseDir, warnings);
   const ctx = { live: Boolean(endpoint), images: resolveImages(cards, baseDir, warnings), videos };

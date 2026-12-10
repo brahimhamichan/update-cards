@@ -7,6 +7,8 @@ description: Render reusable HTML cards in T3 for next actions, decisions, forms
 
 Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everything lives in this skill directory: `scripts/render.mjs` (CLI, Node 22+), `examples/*.json` (one starter config per card type), and `src/` (renderer API: `renderCards`, `validateCard`).
 
+**Write every card caveman, especially decision rows.** Same voice as the text reply: plain words, result first, one fact per line. No greetings, recaps, hedges, how-it-works, internal names, IDs or paths unless he needs them to act. Title ≤10 words, body ≤2 short lines, row `text` ≤12 words as the question. `context`: short `- ` bullets, not paragraphs: what it is, the facts and numbers, one line per option ("A: …"), then "Pick: A. <why in a few words>". Full context, few words. The renderer warns on long titles, rows and lines; fix every warning.
+
 **Every reply with an ask or 2+ items:** render a `reply` card above the text reply. Put `status` first (the same line as the text reply), then the headline and 1-2 lines. For one ask, use `ask`, which is the only primary button.
 **2+ things to review or answer** (decision lists, "what needs my attention", sweeps): start from `examples/reply-decisions.json`, with one `items` row per thing:
 - Put the most important first, up to 12 rows. Row numbers match the `1️⃣ 2️⃣` list under `➡️ You:` in the text reply, in the same order.

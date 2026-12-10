@@ -415,3 +415,13 @@ test('reply: context links ([label](url)) and row links allow http(s), mailto an
   assert.ok(html.includes('class="uc-rp-links"'));
   assert.match(JSON.stringify(validateCard({ ...card, items: [{ ...card.items[0], links: [{ label: 'x', href: 'javascript:alert(1)' }] }] })), /t3-thread/);
 });
+
+test('caveman check warns on long titles, rows and context lines', async () => {
+  const { cavemanWarnings } = await import('../src/caveman.mjs');
+  const long = Array(30).fill('word').join(' ');
+  const w = cavemanWarnings({ id: 'c', title: long, items: [{ text: long, context: `- short line\n- ${long}` }] });
+  assert.equal(w.length, 3);
+  assert.match(w[0], /c\/title: 30 words, max 10/);
+  assert.match(w[2], /items\[0\]\.context: 1 line\(s\) over 25 words/);
+  assert.deepEqual(cavemanWarnings({ id: 'ok', title: 'Ship it?', items: [{ text: 'Pick a voice', context: '- A: calm\n- B: bright\n\nPick: A.' }] }), []);
+});
