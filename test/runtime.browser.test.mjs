@@ -476,4 +476,73 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.equal(r.state, 'sent');
     assert.match(r.status, /2 of 3 answered/);
   });
+  test('reply: Next and Cmd/Ctrl+Enter move to the next row without sending; last row focuses Send all', () => {
+    const card = { type: 'reply', id: 'rn', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'done', context: 'info' },
+      { id: 'c', text: 'C', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rn');
+      const open = () => $$('[data-uc-row]', c).filter((row) => $('details', row).open).map((row) => row.dataset.ucRow);
+      results.labels = $$('[data-uc-next]', c).map((b) => b.textContent);
+      $('[data-uc-row="a"] details', c).open = true;
+      $('[data-uc-row="a"] [data-uc-next]', c).click();
+      results.afterNext = open();
+      results.focusC = document.activeElement?.name;
+      const t = $('textarea[name="row~c~comment"]', c); t.value = 'hi'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      press(t, 'Enter', { metaKey: true });
+      results.afterCmd = open();
+      results.focusWrap = document.activeElement?.name;
+      press(document.activeElement, 'Enter', { ctrlKey: true });
+      results.focusSend = document.activeElement?.hasAttribute('data-uc-primary');
+      await sleep();
+      results.calls = fetchCalls.length;
+    `);
+    assert.deepEqual(r.labels, ['Next', 'Done']);
+    assert.deepEqual(r.afterNext, ['c'], 'Next skips rows that need nothing and opens the next answerable row');
+    assert.equal(r.focusC, 'row~c~comment');
+    assert.deepEqual(r.afterCmd, ['a'], 'last row wraps back to an unanswered row');
+    assert.equal(r.focusWrap, 'row~a~choice');
+    assert.equal(r.focusSend, true, 'nothing left: focus moves to Send all');
+    assert.equal(r.calls, 0, 'Cmd/Ctrl+Enter in a row never sends');
+  });
+  test('reply: inputs are saved as drafts and restored from the host; a sent card comes back sent', () => {
+    const card = { type: 'reply', id: 'rd', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('rd');
+      const key = Object.keys(localStorage).find((k) => k.startsWith('uc-draft:'));
+      const pick = $('input[name="row~a~choice"][value="2"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const t = $('textarea[name="row~b~comment"]', c); t.value = 'draft text'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(400);
+      const k = Object.keys(localStorage).find((k) => k.startsWith('uc-draft:'));
+      const saved = localStorage.getItem(k);
+      results.saved = JSON.parse(saved).rd.fields.length > 0;
+      pick.checked = false; t.value = '';
+      window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: saved } }, '*');
+      await sleep();
+      results.restoredPick = pick.checked;
+      results.restoredText = t.value;
+      results.tag = $('[data-uc-row="b"] [data-uc-picked]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep(400);
+      const sent = localStorage.getItem(k);
+      c.dataset.ucState = 'idle';
+      window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: sent } }, '*');
+      await sleep();
+      results.state = c.dataset.ucState;
+      results.locked = t.disabled;
+      results.calls = fetchCalls.length;
+    `);
+    assert.equal(r.saved, true);
+    assert.equal(r.restoredPick, true);
+    assert.equal(r.restoredText, 'draft text');
+    assert.equal(r.tag, 'Commented');
+    assert.equal(r.state, 'sent', 'a sent card is restored as sent');
+    assert.equal(r.locked, true);
+    assert.equal(r.calls, 1);
+  });
 });

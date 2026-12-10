@@ -63,7 +63,7 @@ function badges(item) {
 }
 
 /** Answer controls for a row that needs the user: option chips (radio, or checkboxes when `multi`) and a comment box. */
-function answerHtml(item, rowId, cardId) {
+function answerHtml(item, rowId, cardId, last) {
   const name = `row~${rowId}~choice`;
   const options = item.options?.length
     ? `<div class="uc-rp-opts" role="group" aria-label="Choose">${item.options
@@ -74,8 +74,12 @@ function answerHtml(item, rowId, cardId) {
         .join('')}</div>`
     : '';
   const placeholder = item.placeholder ?? (item.options?.length ? 'Add a comment, or skip the options and type your own answer' : 'Your answer');
-  return `<div class="uc-rp-answer">${options}<textarea class="uc-input uc-rp-comment" name="${esc(`row~${rowId}~comment`)}" rows="2" maxlength="2000" placeholder="${esc(placeholder)}" aria-label="Comment on ${esc(item.text)}"></textarea></div>`;
+  return `<div class="uc-rp-answer">${options}<textarea class="uc-input uc-rp-comment" name="${esc(`row~${rowId}~comment`)}" rows="2" maxlength="2000" placeholder="${esc(placeholder)}" aria-label="Comment on ${esc(item.text)}"></textarea>${nextBar(last)}</div>`;
 }
+
+/** "Next" closes this row and opens the next one that needs the user; the last row's "Done" moves to "Send all". ⌘/Ctrl+Enter does the same. */
+const nextBar = (last) =>
+  `<div class="uc-rp-nextbar"><kbd class="uc-rp-kbd" data-uc-kbd>⌘↵</kbd><button type="button" class="uc-btn uc-btn-ghost uc-rp-next" data-uc-next>${last ? 'Done' : 'Next'}</button></div>`;
 
 /** Sources under the context: PRs, docs, other threads. */
 const linksHtml = (links = []) =>
@@ -91,6 +95,7 @@ const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info
  */
 export function render(card, ctx) {
   const interactive = isInteractive(card);
+  const lastYou = interactive ? card.items.findLastIndex((item) => item.status === 'you') : -1;
   const rows = card.items?.length
     ? `<ol class="uc-rp-list" role="list">${card.items
         .map((item, i) => {
@@ -100,7 +105,7 @@ export function render(card, ctx) {
           const icon = item.icon ? `<span class="uc-rp-icon">${ICONS[item.icon]}</span>` : '';
           const picked = answerable ? '<span class="uc-rp-picked" data-uc-picked hidden></span>' : '';
           const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
-          const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id));
+          const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id, i === lastYou));
           return join(
             `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}"` : ''}>`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,

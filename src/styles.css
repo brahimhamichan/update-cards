@@ -837,6 +837,10 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-rp-chip:has(input:disabled) { opacity: .6; cursor: default; }
 .uc-rp-pick { display: inline-flex; color: var(--uc-warning); }
 .uc-rp-comment { min-height: 0; font-size: 13px; resize: vertical; }
+.uc-rp-nextbar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.uc-rp-kbd { font: 500 11px/1 var(--uc-mono, ui-monospace, monospace); color: var(--uc-muted); padding: 3px 5px; border: 1px solid var(--uc-hair); border-radius: 4px; }
+.uc-rp-next { min-height: 30px; padding: 0 14px; }
+@media (hover: none) { .uc-rp-kbd { display: none; } }
 .uc-rp-count { font-size: 12px; color: var(--uc-muted); margin-right: auto; align-self: center; }
 .uc-reply .uc-footer { margin-top: 12px; }
 .uc-rp-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
