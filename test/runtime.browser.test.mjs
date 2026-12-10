@@ -545,4 +545,32 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.equal(r.locked, true);
     assert.equal(r.calls, 1);
   });
+
+  test('reply: Snooze clears the pick, moves on, counts apart and sends snoozed: true', () => {
+    const card = { type: 'reply', id: 'snz', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },
+      { id: 'b', text: 'B', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('snz');
+      $('[data-uc-row="a"] details', c).open = true;
+      const pick = $('input[name="row~a~choice"][value="1"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      const snooze = $('input[name="row~a~snooze"]', c); snooze.checked = true; snooze.dispatchEvent(new Event('change', { bubbles: true }));
+      results.pickCleared = !pick.checked;
+      results.open = $$('[data-uc-row]', c).filter((row) => $('details', row).open).map((row) => row.dataset.ucRow);
+      results.tag = $('[data-uc-row="a"] [data-uc-picked]', c).textContent;
+      const t = $('textarea[name="row~b~comment"]', c); t.value = 'ok'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      results.count = $('[data-uc-count]', c).textContent;
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+      results.status = $('[data-uc-status]', c).textContent;
+    `);
+    assert.equal(r.pickCleared, true);
+    assert.deepEqual(r.open, ['b']);
+    assert.equal(r.tag, 'Snoozed');
+    assert.equal(r.count, '1 of 2 answered · 1 snoozed');
+    assert.deepEqual(r.values, { rows: { a: { snoozed: true }, b: { comment: 'ok' } } });
+    assert.match(r.status, /1 of 2 answered · 1 snoozed/);
+  });
 });

@@ -89,7 +89,11 @@ function describe(card, values, trigger) {
     return quote(input?.dataset.ucLabel);
   }
   if (card.dataset.ucType === 'checklist') return `${values.checked.length} of ${values.checked.length + values.unchecked.length} checked`;
-  if (values.rows) return `${answeredRows(values)} of ${Object.keys(values.rows).length} answered`;
+  if (values.rows) {
+    const all = Object.values(values.rows);
+    const z = all.filter((r) => r.snoozed).length;
+    return `${answeredRows(values) - z} of ${all.length} answered${z ? ` · ${z} snoozed` : ''}`;
+  }
   return '';
 }
 
@@ -142,7 +146,7 @@ async function respond(card, form, trigger) {
   if (card.dataset.ucType === 'reply') {
     values = groupRows(values);
     if (!answeredRows(values)) {
-      setState(card, 'idle', 'Answer or comment on at least one item first.');
+      setState(card, 'idle', 'Answer, comment on or snooze at least one item first.');
       return;
     }
   }
@@ -210,7 +214,16 @@ function wireCard(card) {
     event.preventDefault();
     respond(card, form, primary);
   });
-  form.addEventListener('change', () => {
+  form.addEventListener('change', (event) => {
+    const row = event.target.closest?.('[data-uc-row]');
+    if (row && event.target.matches('[data-uc-snooze]') && event.target.checked) {
+      row.querySelectorAll('.uc-rp-chip input:checked').forEach((el) => (el.checked = false));
+      updateRows(card);
+      nextRow(card, row);
+    } else if (row && event.target.matches('.uc-rp-chip input') && event.target.checked) {
+      const snooze = row.querySelector('[data-uc-snooze]');
+      if (snooze) snooze.checked = false;
+    }
     checkGroups(form);
     updateProgress(card);
     updateRows(card);
@@ -269,20 +282,24 @@ function updateRows(card) {
   const rows = [...card.querySelectorAll('[data-uc-row]')];
   if (!rows.length) return;
   let answered = 0;
+  let snoozed = 0;
   for (const row of rows) {
-    const picked = [...row.querySelectorAll('input:checked')].map((el) => el.dataset.ucLabel);
+    const snooze = row.querySelector('[data-uc-snooze]')?.checked;
+    const picked = [...row.querySelectorAll('.uc-rp-chip input:checked')].map((el) => el.dataset.ucLabel);
     const comment = row.querySelector('textarea')?.value.trim();
-    const text = [picked.join(', '), comment && (picked.length ? '+ comment' : 'Commented')].filter(Boolean).join(' ');
+    const text = [snooze ? 'Snoozed' : picked.join(', '), comment && (snooze || picked.length ? '+ comment' : 'Commented')].filter(Boolean).join(' ');
+    row.toggleAttribute('data-snoozed', Boolean(snooze));
+    if (snooze) snoozed++;
     const tag = row.querySelector('[data-uc-picked]');
     if (tag) {
       tag.textContent = text;
       tag.hidden = !text;
     }
     row.toggleAttribute('data-answered', Boolean(text));
-    if (text) answered++;
+    if (text && !snooze) answered++;
   }
   const count = card.querySelector('[data-uc-count]');
-  if (count) count.textContent = `${answered} of ${rows.length} answered`;
+  if (count) count.textContent = `${answered} of ${rows.length} answered${snoozed ? ` · ${snoozed} snoozed` : ''}`;
 }
 
 /** Checklist meter: "n of N", segment fill, and a done state when everything is checked. */

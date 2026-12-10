@@ -74,12 +74,13 @@ function answerHtml(item, rowId, cardId, last) {
         .join('')}</div>`
     : '';
   const placeholder = item.placeholder ?? (item.options?.length ? 'Add a comment, or skip the options and type your own answer' : 'Your answer');
-  return `<div class="uc-rp-answer">${options}<textarea class="uc-input uc-rp-comment" name="${esc(`row~${rowId}~comment`)}" rows="2" maxlength="2000" placeholder="${esc(placeholder)}" aria-label="Comment on ${esc(item.text)}"></textarea>${nextBar(last)}</div>`;
+  return `<div class="uc-rp-answer">${options}<textarea class="uc-input uc-rp-comment" name="${esc(`row~${rowId}~comment`)}" rows="2" maxlength="2000" placeholder="${esc(placeholder)}" aria-label="Comment on ${esc(item.text)}"></textarea>${nextBar(rowId, last)}</div>`;
 }
 
 /** "Next" closes this row and opens the next one that needs the user; the last row's "Done" moves to "Send all". ⌘/Ctrl+Enter does the same. */
-const nextBar = (last) =>
-  `<div class="uc-rp-nextbar"><kbd class="uc-rp-kbd" data-uc-kbd>⌘↵</kbd><button type="button" class="uc-btn uc-btn-ghost uc-rp-next" data-uc-next>${last ? 'Done' : 'Next'}</button></div>`;
+// "Snooze" skips the row for now: it goes back as `snoozed: true` and the agent asks again in its next batch.
+const nextBar = (rowId, last) =>
+  `<div class="uc-rp-nextbar"><label class="uc-rp-snooze" title="Not now: ask me again in the next batch"><input type="checkbox" name="${esc(`row~${rowId}~snooze`)}" value="1" data-uc-snooze>${ICONS.calendar}<span>Snooze</span></label><kbd class="uc-rp-kbd" data-uc-kbd>⌘↵</kbd><button type="button" class="uc-btn uc-btn-ghost uc-rp-next" data-uc-next>${last ? 'Done' : 'Next'}</button></div>`;
 
 /** Sources under the context: PRs, docs, other threads. */
 const linksHtml = (links = []) =>

@@ -15,7 +15,7 @@ Self-contained HTML cards that become the **Next Actions** of a T3 reply. Everyt
 - `text` holds the question. `detail` holds the one-word replies ("Reply yes or no"), and each You line repeats them.
 - A row with status `you` needs `context` (≤4000 chars) complete enough to decide without asking for more: what it is, the facts and numbers, each option and what it does, and your pick and why. Link the sources inline (`[label](url)`) or in `links`: PRs, docs, previews. Thread links (`t3-thread://…`) show only as chips in a card, so also put them in the text reply, where they open.
 - Add `shots` (1-3 screenshots) when a visual helps him decide. Use jpg at about 900px, under ~350 kB each, with no customer data or secrets.
-- Rows with status `you` take answers: add `options` (chips; `multi` for several) when there are set replies. A comment box is always there, and one **Send all** button sends every answer. Provision a webhook (step 3) so the answers reach the thread.
+- Rows with status `you` take answers: add `options` (chips; `multi` for several) when there are set replies. A comment box is always there, and one **Send all** button sends every answer. Each row has **Snooze** ("not now"): a snoozed (or skipped) row comes back unanswered, so act on nothing there and put it in your next decisions batch. Provision a webhook (step 3) so the answers reach the thread.
 - Rows can carry `media`: images, short videos and audio clips (`kind`, `src`), plus an `icon` by name. Put in everything needed to decide without leaving the card.
 - `href` is a quiet text link; add no other buttons.
 Never re-render a card he has already seen unless an ask changed.
