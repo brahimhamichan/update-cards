@@ -108,7 +108,7 @@ export function render(card, ctx) {
           const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
           const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id, i === lastYou));
           return join(
-            `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}"` : ''}>`,
+            `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}" data-uc-text="${esc(item.text)}"` : ''}>`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,
             expandable(summary, body, `${card.id}-rows`),
             link(item.href, item.linkLabel ?? 'Open', 'uc-link uc-rp-link'),

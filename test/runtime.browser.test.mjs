@@ -227,6 +227,67 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.deepEqual(r.attempts, [1, 2]);
   });
 
+  test('failed send: Copy answers appears, copies a note for the agent, the answers in words and the raw payload', () => {
+    const card = { type: 'reply', id: 'cp', title: 'Two calls', status: '🙋 **Needs you:** x', items: [
+      { id: 'voice', text: 'Pick a voice', status: 'you', context: 'c', options: [{ value: 'a', label: 'Calm' }, { value: 'b', label: 'Bright' }] },
+      { id: 'idea', text: 'Any idea', status: 'you', context: 'c' },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('cp');
+      const copy = $('[data-uc-copy]', c);
+      results.hiddenAtStart = copy.hidden;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { results.clip = t; } } });
+      window.__fetchMode = 'fail';
+      const pick = $('input[name="row~voice~choice"][value="b"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
+      $('textarea[name="row~voice~comment"]', c).value = 'louder';
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.state = c.dataset.ucState;
+      results.copyVisible = !copy.hidden;
+      results.copyEnabled = !copy.disabled;
+      copy.click();
+      await sleep();
+      results.status = $('[data-uc-status]', c).textContent;
+      window.__fetchMode = 'ok';
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.hiddenAfterSent = copy.hidden;
+    `);
+    assert.equal(r.hiddenAtStart, true);
+    assert.equal(r.state, 'error');
+    assert.equal(r.copyVisible, true);
+    assert.equal(r.copyEnabled, true);
+    assert.match(r.clip, /^\[Card answers, copied by hand: the card couldn't send them \(.+\)\. Agent: .*fix what stopped the card/);
+    assert.match(r.clip, /\nTwo calls\n1\. Pick a voice: Bright — “louder”\n2\. Any idea: no answer\n/);
+    const raw = JSON.parse(r.clip.split('\nRaw: ')[1]);
+    assert.deepEqual(raw.values, { rows: { voice: { choice: 'b', comment: 'louder' }, idea: {} } });
+    assert.equal(r.status, 'Copied. Paste it into the chat.');
+    assert.equal(r.hiddenAfterSent, true, 'a later successful send hides the copy button');
+  });
+
+  test('copy with the clipboard blocked shows the answers selected in a text box', () => {
+    const r = runPage([CARDS['yes-no']], LIVE, `
+      const c = card('yn');
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } });
+      document.execCommand = () => false;
+      window.__fetchMode = 'fail';
+      $('[data-uc-value="yes"]', c).click();
+      await sleep();
+      $('[data-uc-copy]', c).click();
+      await sleep();
+      const area = $('[data-uc-copy-text]', c);
+      results.visible = area && !area.hidden;
+      results.text = area?.value;
+      results.selected = area && area.selectionEnd - area.selectionStart === area.value.length;
+      results.status = $('[data-uc-status]', c).textContent;
+    `);
+    assert.equal(r.visible, true);
+    assert.match(r.text, /^\[Card answers, copied by hand/);
+    assert.match(r.text, /Answer: “Yes”/);
+    assert.equal(r.selected, true);
+    assert.match(r.status, /paste it into the chat/);
+  });
+
   test('preview mode never fetches: demo state, payload preview, reset', () => {
     const r = runPage([CARDS['yes-no']], {}, `
       const c = card('yn');

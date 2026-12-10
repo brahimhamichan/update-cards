@@ -4,8 +4,10 @@
 const STATUS = {
   sending: 'Sending…',
   sent: (what) => `Submitted${what ? ` ${what}` : ''}. Watch the chat for confirmation.`,
-  error: 'Couldn’t reach the agent. Nothing was confirmed — try again.',
-  demo: (what) => `Demo only${what ? ` · ${what}` : ''} — nothing was sent.`,
+  error: 'Couldn’t reach the agent. Nothing was confirmed — try again, or copy your answers into the chat.',
+  demo: (what) => `Demo only${what ? ` · ${what}` : ''} — nothing was sent. Copy your answers into the chat.`,
+  copied: 'Copied. Paste it into the chat.',
+  copyManual: 'Copy the text below (⌘C / Ctrl+C) and paste it into the chat.',
 };
 
 const data = JSON.parse(document.getElementById('uc-data')?.textContent || '{}');
@@ -120,8 +122,80 @@ function setState(card, state, message) {
   const locked = state === 'sending' || state === 'sent' || state === 'demo';
   // Reset and image-preview buttons stay usable after a reply. Fieldsets are skipped: disabling one would disable the
   // preview buttons inside it, and their inputs are listed (and disabled) individually anyway.
-  for (const el of card.querySelector('form')?.elements ?? []) if (!el.matches('[data-uc-reset], [data-uc-zoom], fieldset')) el.disabled = locked;
+  for (const el of card.querySelector('form')?.elements ?? []) if (!el.matches('[data-uc-reset], [data-uc-copy], [data-uc-zoom], fieldset')) el.disabled = locked;
   card.querySelector('[data-uc-reset]')?.toggleAttribute('hidden', state !== 'demo');
+  card.querySelector('[data-uc-copy]')?.toggleAttribute('hidden', state !== 'error' && state !== 'demo');
+  if (state !== 'error' && state !== 'demo') card.querySelector('[data-uc-copy-text]')?.setAttribute('hidden', '');
+}
+
+/** The answers in words, one line per reply row (labels, not values), then the note. The raw payload follows them. */
+function answerLines(card, values, what) {
+  const rows = [...card.querySelectorAll('[data-uc-row]')];
+  const lines = rows.map((row, i) => {
+    const picked = [...row.querySelectorAll('.uc-rp-chip input:checked')].map((el) => el.dataset.ucLabel);
+    const comment = row.querySelector('textarea')?.value.trim();
+    const snoozed = row.querySelector('[data-uc-snooze]')?.checked;
+    const answer = [snoozed ? 'Snoozed' : picked.join(', '), comment && `“${comment}”`].filter(Boolean).join(' — ');
+    return `${i + 1}. ${row.dataset.ucText}: ${answer || 'no answer'}`;
+  });
+  if (!rows.length && what) lines.push(`Answer: ${what}`);
+  if (values.note) lines.push(`Note: ${values.note}`);
+  return lines;
+}
+
+/** Keep what the Copy button copies for this attempt. */
+function prepareCopy(card, payload, values, what, reason) {
+  card.ucCopy = handoffText({ title: card.querySelector('.uc-title')?.textContent.trim(), reason, lines: answerLines(card, values, what), payload });
+}
+
+/** execCommand fallback for frames where the async clipboard API is blocked. */
+function legacyCopy(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {}
+  area.remove();
+  return ok;
+}
+
+async function copyAnswers(card) {
+  const text = card.ucCopy;
+  if (!text) return;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    ok = legacyCopy(text);
+  }
+  const status = card.querySelector('[data-uc-status]');
+  if (ok) {
+    if (status) status.textContent = STATUS.copied;
+    return;
+  }
+  // Clipboard blocked in this frame: show the text selected, so one keystroke copies it.
+  let area = card.querySelector('[data-uc-copy-text]');
+  if (!area) {
+    area = document.createElement('textarea');
+    area.className = 'uc-input uc-copy-text';
+    area.dataset.ucCopyText = '';
+    area.readOnly = true;
+    area.rows = 6;
+    area.setAttribute('aria-label', 'Your answers, to paste into the chat');
+    card.querySelector('.uc-footer')?.after(area);
+  }
+  area.hidden = false;
+  area.value = text;
+  area.focus();
+  area.select();
+  area.scrollTop = 0; // start at the note for the agent
+  if (status) status.textContent = STATUS.copyManual;
 }
 
 function showPayload(card, payload) {
@@ -171,6 +245,7 @@ async function respond(card, form, trigger) {
   const what = describe(card, values, trigger);
 
   if (!endpoint) {
+    prepareCopy(card, payload, values, what, 'it was a demo card with no link back to the agent');
     setState(card, 'demo', STATUS.demo(what));
     showPayload(card, payload);
     return;
@@ -181,6 +256,7 @@ async function respond(card, form, trigger) {
     setState(card, 'sent', STATUS.sent(what));
     snapshot(card);
   } catch {
+    prepareCopy(card, payload, values, what, 'the link back to the agent did not respond');
     setState(card, 'error', STATUS.error);
     trigger?.focus(); // controls were disabled while sending; give keyboard users their place back
   }
@@ -246,6 +322,7 @@ function wireCard(card) {
     updateRows(card);
     snapshot(card);
   });
+  card.querySelector('[data-uc-copy]')?.addEventListener('click', () => copyAnswers(card));
   card.querySelector('[data-uc-reset]')?.addEventListener('click', () => {
     setState(card, 'idle', '');
     card.querySelector('[data-uc-payload]')?.setAttribute('hidden', '');

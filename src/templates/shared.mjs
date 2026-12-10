@@ -80,6 +80,8 @@ export function footer(ctx, buttons) {
     `<p class="uc-status" role="status" aria-live="polite" data-uc-status data-hint="${esc(hint)}"></p>`,
     '<div class="uc-actions">',
     '<button type="button" class="uc-btn uc-btn-ghost" data-uc-reset hidden>Reset</button>',
+    // Shown only when a send fails (or in preview): copies the answers so the user can paste them into the chat.
+    '<button type="button" class="uc-btn uc-btn-secondary" data-uc-copy hidden>Copy answers</button>',
     buttons,
     '</div></div>',
   );
