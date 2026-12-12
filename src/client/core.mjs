@@ -4,6 +4,8 @@
 export const RESPONSE_SCHEMA = 'update-cards.response';
 export const RESPONSE_VERSION = 1;
 export const SEND_TIMEOUT_MS = 20000;
+/** Waits before each automatic resend after a failed send; then the card shows the error and Copy answers. */
+export const RETRY_DELAYS_MS = [1500, 4000];
 
 /** Build the callback payload. Values are user input and must be treated as untrusted by the receiver. */
 export function buildPayload({ requestId, cardId, type, action, values, attempt = 1, now = new Date() }) {
@@ -77,18 +79,15 @@ export const answeredRows = (grouped) => Object.values(grouped.rows ?? {}).filte
 export const HANDOFF_MARK = '[Card answers, copied by hand';
 
 /**
- * Text the user pastes into the chat when a card can't send: a note telling the agent the card failed (so it fixes
- * the cause), the answers in words, and the raw payload the webhook would have carried.
+ * Text the user pastes into the chat: the answers in words and the raw payload the webhook carries, after a note
+ * for the agent. Unsent (`reason` set): the card failed, so the agent fixes the cause. Sent (`reason` empty): the
+ * card sent them too, so the agent treats a second copy as the same answer.
  */
 export function handoffText({ title, reason, lines = [], payload }) {
-  return [
-    `${HANDOFF_MARK}: the card couldn't send them (${reason}). Agent: treat these as my answers, then fix what stopped the card from sending before you send another card.]`,
-    '',
-    ...(title ? [title] : []),
-    ...lines,
-    '',
-    `Raw: ${JSON.stringify(payload)}`,
-  ].join('\n');
+  const note = reason
+    ? `the card couldn't send them (${reason}). Agent: treat these as my answers, then fix what stopped the card from sending before you send another card.`
+    : 'the card sent them too. Agent: if the webhook already brought them, this is the same answer; if it never arrived or came without the answers, treat these as my answers and fix the webhook prompt.';
+  return [`${HANDOFF_MARK}: ${note}]`, '', ...(title ? [title] : []), ...lines, '', `Raw: ${JSON.stringify(payload)}`].join('\n');
 }
 
 /** POST as a CORS-simple request: no preflight, opaque response, so success only means "handed to the network". */

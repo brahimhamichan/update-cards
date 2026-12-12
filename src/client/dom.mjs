@@ -3,10 +3,11 @@
 
 const STATUS = {
   sending: 'Sending…',
+  retrying: 'Couldn’t reach the agent. Trying again…',
   sent: (what) => `Submitted${what ? ` ${what}` : ''}. Watch the chat for confirmation.`,
   error: 'Couldn’t reach the agent. Nothing was confirmed — try again, or copy your answers into the chat.',
   demo: (what) => `Demo only${what ? ` · ${what}` : ''} — nothing was sent. Copy your answers into the chat.`,
-  copied: 'Copied. Paste it into the chat.',
+  copied: 'Copied. Paste it into the chat if the agent doesn’t confirm.',
   copyManual: 'Copy the text below (⌘C / Ctrl+C) and paste it into the chat.',
 };
 
@@ -49,7 +50,8 @@ function snapshot(card) {
   const form = card.querySelector('form');
   const fields = [...form.elements].filter((el) => el.name && el.type !== 'button' && el.type !== 'submit').map((el) => (el.type === 'radio' || el.type === 'checkbox' ? [el.name, el.value, el.checked] : [el.name, el.value]));
   const state = card.dataset.ucState === 'sent' ? 'sent' : undefined;
-  drafts[card.dataset.ucCard] = { fields, state, status: state && card.querySelector('[data-uc-status]')?.textContent };
+  // The last submission stays with the draft, so Copy answers still works after the card is reloaded.
+  drafts[card.dataset.ucCard] = { fields, state, status: state && card.querySelector('[data-uc-status]')?.textContent, copy: card.ucCopy };
   saveDrafts();
 }
 
@@ -65,6 +67,7 @@ function restore(card) {
       } else if (el.type !== 'file') el.value = value;
     }
   }
+  if (typeof draft.copy === 'string') card.ucCopy = draft.copy;
   checkGroups(form);
   updateProgress(card);
   updateRows(card);
@@ -124,8 +127,10 @@ function setState(card, state, message) {
   // preview buttons inside it, and their inputs are listed (and disabled) individually anyway.
   for (const el of card.querySelector('form')?.elements ?? []) if (!el.matches('[data-uc-reset], [data-uc-copy], [data-uc-zoom], fieldset')) el.disabled = locked;
   card.querySelector('[data-uc-reset]')?.toggleAttribute('hidden', state !== 'demo');
-  card.querySelector('[data-uc-copy]')?.toggleAttribute('hidden', state !== 'error' && state !== 'demo');
-  if (state !== 'error' && state !== 'demo') card.querySelector('[data-uc-copy-text]')?.setAttribute('hidden', '');
+  // Copy answers: after a failed send, a demo, and a sent card too, so an answer the webhook loses can be pasted.
+  const copyable = (state === 'error' || state === 'demo' || state === 'sent') && Boolean(card.ucCopy);
+  card.querySelector('[data-uc-copy]')?.toggleAttribute('hidden', !copyable);
+  if (!copyable) card.querySelector('[data-uc-copy-text]')?.setAttribute('hidden', '');
 }
 
 /** The answers in words, one line per reply row (labels, not values), then the note. The raw payload follows them. */
@@ -176,6 +181,7 @@ async function copyAnswers(card) {
   }
   const status = card.querySelector('[data-uc-status]');
   if (ok) {
+    card.querySelector('[data-uc-copy-text]')?.setAttribute('hidden', '');
     if (status) status.textContent = STATUS.copied;
     return;
   }
@@ -232,16 +238,19 @@ async function respond(card, form, trigger) {
   card.querySelectorAll('[data-uc-chosen]').forEach((el) => el.removeAttribute('data-uc-chosen'));
   if (trigger?.dataset.ucValue) trigger.dataset.ucChosen = '';
 
-  const attempt = Number(card.dataset.ucAttempt || 0) + 1;
-  card.dataset.ucAttempt = String(attempt);
-  const payload = buildPayload({
-    requestId: data.requestId,
-    cardId: card.dataset.ucCard,
-    type: card.dataset.ucType,
-    action: trigger?.dataset.ucAction || 'submit',
-    values,
-    attempt,
-  });
+  const next = () => {
+    const attempt = Number(card.dataset.ucAttempt || 0) + 1;
+    card.dataset.ucAttempt = String(attempt);
+    return buildPayload({
+      requestId: data.requestId,
+      cardId: card.dataset.ucCard,
+      type: card.dataset.ucType,
+      action: trigger?.dataset.ucAction || 'submit',
+      values,
+      attempt,
+    });
+  };
+  let payload = next();
   const what = describe(card, values, trigger);
 
   if (!endpoint) {
@@ -251,15 +260,25 @@ async function respond(card, form, trigger) {
     return;
   }
   setState(card, 'sending', STATUS.sending);
-  try {
-    await sendPayload(endpoint, payload);
-    setState(card, 'sent', STATUS.sent(what));
-    snapshot(card);
-  } catch {
-    prepareCopy(card, payload, values, what, 'the link back to the agent did not respond');
-    setState(card, 'error', STATUS.error);
-    trigger?.focus(); // controls were disabled while sending; give keyboard users their place back
+  // Resend on its own a couple of times (same requestId, attempt + 1; the agent keeps the first) before giving up.
+  for (let i = 0; ; i++) {
+    try {
+      await sendPayload(endpoint, payload);
+      prepareCopy(card, payload, values, what, '');
+      setState(card, 'sent', STATUS.sent(what));
+      snapshot(card);
+      return;
+    } catch {
+      if (i >= RETRY_DELAYS_MS.length) break;
+      setState(card, 'sending', STATUS.retrying);
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[i]));
+      payload = next();
+    }
   }
+  prepareCopy(card, payload, values, what, 'the link back to the agent did not respond');
+  setState(card, 'error', STATUS.error);
+  snapshot(card);
+  trigger?.focus(); // controls were disabled while sending; give keyboard users their place back
 }
 
 function wireCard(card) {

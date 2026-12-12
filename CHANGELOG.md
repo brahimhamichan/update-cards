@@ -6,6 +6,8 @@ Notable changes to update-cards are recorded here. Changes stay under **Unreleas
 
 ### Added
 
+- Answers can't be lost: `render.mjs` refuses an input card whose T3 webhook prompt has no `{{body}}` or more than one (reads T3's local database, or `--prompt-file`); `scripts/webhook.mjs prompt` prints a correct prompt, `check` tests one, and `recover` reads answers from T3's delivery log.
+- Cards resend a failed answer twice on their own, keep **Copy answers** after a successful send, and keep the last submission with the saved draft.
 - `reply` card: required `status` shown first as a pill (🏁 Settle green, 🙋 Needs you orange, ⛔ Blocked red, ⏳/💬 blue).
 - `reply` card: headline + 1-2 lines, then one "You" bar with a button, or one row per item (green done, orange needs you).
 - `reply` card: `context` on rows that need the user and on the You bar (required there), opening on click, so the user never has to ask what an item is.
