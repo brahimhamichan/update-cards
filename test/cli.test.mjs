@@ -6,8 +6,12 @@ import { test } from 'node:test';
 import { CARDS, ENDPOINT, ROOT, dataBlock, tempDir } from './helpers.mjs';
 
 const URL_SECRET = 'https://hooks.example.test/secret-path-123';
+// A prompt that carries the answer once, for webhooks the renderer can't look up in T3.
+const PROMPT_DIR = tempDir();
+const GOOD_PROMPT = join(PROMPT_DIR, 'prompt.txt');
+writeFileSync(GOOD_PROMPT, 'update-cards response for request req_mine.\n\n{{body}}\n');
 function run(args, env = {}) {
-  const clean = { ...process.env };
+  const clean = { ...process.env, T3_STATE_DB: join(PROMPT_DIR, 'no-t3.sqlite') };
   delete clean.UPDATE_CARDS_WEBHOOK_URL;
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts/render.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...clean, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
@@ -54,7 +58,7 @@ test('--webhook-env reads the env var and never prints the URL', () => {
   const dir = tempDir();
   const card = writeCard(dir, 'c.json', CARDS['yes-no']);
   const out = join(dir, 'o.html');
-  const r = run(['-c', card, '-o', out, '--webhook-env'], { UPDATE_CARDS_WEBHOOK_URL: URL_SECRET });
+  const r = run(['-c', card, '-o', out, '--webhook-env', '--prompt-file', GOOD_PROMPT], { UPDATE_CARDS_WEBHOOK_URL: URL_SECRET });
   assert.equal(r.code, 0, r.err);
   const summary = JSON.parse(r.out);
   assert.equal(summary.mode, 'live');
@@ -69,7 +73,7 @@ test('--webhook-env NAME, --request-id, and unset env failure', () => {
   const dir = tempDir();
   const card = writeCard(dir, 'c.json', CARDS['yes-no']);
   const out = join(dir, 'o.html');
-  const ok = run(['-c', card, '-o', out, '--webhook-env', 'MY_HOOK', '--request-id', 'req_mine'], { MY_HOOK: ENDPOINT });
+  const ok = run(['-c', card, '-o', out, '--webhook-env', 'MY_HOOK', '--request-id', 'req_mine', '--prompt-file', GOOD_PROMPT], { MY_HOOK: ENDPOINT });
   assert.equal(ok.code, 0, ok.err);
   assert.equal(JSON.parse(ok.out).requestId, 'req_mine');
   const bad = run(['-c', card, '-o', out, '--webhook-env']);
@@ -83,7 +87,7 @@ test('--webhook-file works and never prints the URL', () => {
   const hook = join(dir, 'hook.local.json');
   writeFileSync(hook, JSON.stringify({ webhookUrl: URL_SECRET }));
   const out = join(dir, 'o.html');
-  const r = run(['-c', card, '-o', out, '--webhook-file', hook]);
+  const r = run(['-c', card, '-o', out, '--webhook-file', hook, '--prompt-file', GOOD_PROMPT]);
   assert.equal(r.code, 0, r.err);
   assert.ok(!(r.out + r.err).includes('secret-path-123'));
   assert.equal(dataBlock(readFileSync(out, 'utf8')).endpoint, URL_SECRET);

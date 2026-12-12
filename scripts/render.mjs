@@ -6,16 +6,20 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { loadCard, renderCards, validateCard } from '../src/index.mjs';
+import { promptProblem, readT3Task } from '../src/webhook.mjs';
 
 const USAGE = `Usage:
   node scripts/render.mjs --config <card.json> [--config <more.json>] --output <file.html|->
                           [--request-id <id>] [--title <text>] [--strict] [--demo]
-                          [--webhook-env [NAME] | --webhook-file <path.local.json>]
+                          [--webhook-env [NAME] | --webhook-file <path.local.json>] [--prompt-file <file>]
   node scripts/render.mjs --check <card.json>...
 
 Webhook (opt-in; omitted = preview mode that never sends):
   --webhook-env [NAME]   read the URL from env NAME (default UPDATE_CARDS_WEBHOOK_URL)
   --webhook-file PATH    read {"webhookUrl": "..."} from an untracked JSON file
+The webhook task's prompt must carry the answer: exactly one {{body}}. The renderer reads it from T3's local
+database (T3_STATE_DB, default ~/.t3/userdata/statev2.sqlite); where it can't, --prompt-file PATH must hold the
+exact prompt given to schedule_task. Make one with: node scripts/webhook.mjs prompt --request-id <id> -c <card.json>
 A request id is generated when a webhook is used without --request-id. The summary printed
 on completion lists mode, requestId, and card ids (never the URL).
 Cards that take answers need a webhook, or the user's answers go nowhere. --demo renders them
@@ -49,6 +53,7 @@ try {
       check: { type: 'boolean' },
       strict: { type: 'boolean' },
       demo: { type: 'boolean' },
+      'prompt-file': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -107,6 +112,28 @@ const answerable = result.cards.filter((c) => c.interactive).map((c) => c.id);
 if (answerable.length && !webhookUrl && !opts.demo) {
   fail(`Card(s) ${answerable.join(', ')} take answers but have no webhook, so the user's Send would go nowhere ("Demo only").\n` +
     'Provision one (SKILL.md step 3, references/webhook-lifecycle.md) and pass --webhook-file, or pass --demo for a test card.');
+}
+if (answerable.length && webhookUrl) {
+  // A card whose webhook prompt can't carry the answer loses it after Send: refuse it here (12-11, 12-12).
+  let prompt;
+  if (opts['prompt-file']) {
+    try {
+      prompt = readFileSync(opts['prompt-file'], 'utf8');
+    } catch (error) {
+      fail(`Could not read --prompt-file: ${error.message}`);
+    }
+  } else {
+    const task = await readT3Task(webhookUrl).catch(() => null);
+    if (task && !task.enabled) fail('The webhook task is paused, so the answers would go nowhere. Re-enable it or provision a new one.');
+    prompt = task?.prompt;
+  }
+  if (prompt === undefined) {
+    fail("Can't read this webhook's prompt from T3 on this machine, so can't check it carries the answers.\n" +
+      'Pass --prompt-file <file> with the exact prompt you gave schedule_task (make it with: node scripts/webhook.mjs prompt --request-id <id> -c <card.json>).');
+  }
+  const problem = promptProblem(prompt);
+  if (problem) fail(`Refusing the card: ${problem}.\nRecreate the webhook with the prompt from: node scripts/webhook.mjs prompt --request-id ${requestId} ${files.map((f) => `-c ${f}`).join(' ')}`);
+  if (!prompt.includes(requestId)) result.warnings.push(`the webhook prompt doesn't name request id ${requestId}; pass the same --request-id you used in the prompt.`);
 }
 for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
 if (opts.strict && result.warnings.length) fail('Failing because of warnings (--strict).');

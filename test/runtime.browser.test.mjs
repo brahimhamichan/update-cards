@@ -49,7 +49,7 @@ function runPage(cards, options, script) {
 })();</script>`;
   const file = join(dir, `page-${n++}.html`);
   writeFileSync(file, html.replace('</body>', () => `${harness}</body>`));
-  const dom = execFileSync(CHROME, ['--headless', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=5000', '--dump-dom', pathToFileURL(resolve(file)).href], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] });
+  const dom = execFileSync(CHROME, ['--headless', '--disable-gpu', '--no-sandbox', '--virtual-time-budget=60000', '--dump-dom', pathToFileURL(resolve(file)).href], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] });
   const match = dom.match(/<pre id="results">([\s\S]*?)<\/pre>/);
   assert.ok(match, 'harness did not produce results');
   const text = match[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -205,12 +205,15 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.deepEqual(r.states, ['sent', 'sent']);
   });
 
-  test('failed send shows error, re-enables controls, retry is attempt 2', () => {
+  test('failed send retries on its own, then shows error and re-enables controls; a manual retry is the next attempt', () => {
     const r = runPage([CARDS['yes-no']], LIVE, `
       const c = card('yn');
       window.__fetchMode = 'fail';
       $('[data-uc-value="yes"]', c).click();
-      await sleep();
+      await sleep(100);
+      results.midState = c.dataset.ucState;
+      results.midStatus = $('[data-uc-status]', c).textContent;
+      await sleep(6000);
       results.state = c.dataset.ucState;
       results.disabled = $$('button[data-uc-action]', c).map((b) => b.disabled);
       results.status = $('[data-uc-status]', c).textContent;
@@ -220,11 +223,28 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       results.state2 = c.dataset.ucState;
       results.attempts = fetchCalls.map((_, i) => body(i).attempt);
     `);
+    assert.equal(r.midState, 'sending', 'a failed send retries on its own first');
+    assert.match(r.midStatus, /Trying again/);
     assert.equal(r.state, 'error');
     assert.deepEqual(r.disabled, [false, false]);
     assert.match(r.status, /Nothing was confirmed/);
     assert.equal(r.state2, 'sent');
-    assert.deepEqual(r.attempts, [1, 2]);
+    assert.deepEqual(r.attempts, [1, 2, 3, 4], 'three automatic tries, then the manual one');
+  });
+
+  test('a send that fails once is resent on its own and lands', () => {
+    const r = runPage([CARDS['yes-no']], LIVE, `
+      const c = card('yn');
+      window.__fetchMode = 'fail';
+      $('[data-uc-value="no"]', c).click();
+      await sleep(100);
+      window.__fetchMode = 'ok';
+      await sleep(2000);
+      results.state = c.dataset.ucState;
+      results.bodies = fetchCalls.map((_, i) => [body(i).attempt, body(i).values.answer, body(i).requestId]);
+    `);
+    assert.equal(r.state, 'sent');
+    assert.deepEqual(r.bodies, [[1, 'no', 'req_test'], [2, 'no', 'req_test']]);
   });
 
   test('failed send: Copy answers appears, copies a note for the agent, the answers in words and the raw payload', () => {
@@ -241,28 +261,34 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       const pick = $('input[name="row~voice~choice"][value="b"]', c); pick.checked = true; pick.dispatchEvent(new Event('change', { bubbles: true }));
       $('textarea[name="row~voice~comment"]', c).value = 'louder';
       $('[data-uc-primary]', c).click();
-      await sleep();
+      await sleep(6000);
       results.state = c.dataset.ucState;
       results.copyVisible = !copy.hidden;
       results.copyEnabled = !copy.disabled;
       copy.click();
       await sleep();
       results.status = $('[data-uc-status]', c).textContent;
+      results.failClip = results.clip;
       window.__fetchMode = 'ok';
       $('[data-uc-primary]', c).click();
       await sleep();
-      results.hiddenAfterSent = copy.hidden;
+      results.visibleAfterSent = !copy.hidden && !copy.disabled;
+      copy.click();
+      await sleep();
+      results.sentClip = results.clip;
     `);
     assert.equal(r.hiddenAtStart, true);
     assert.equal(r.state, 'error');
     assert.equal(r.copyVisible, true);
     assert.equal(r.copyEnabled, true);
-    assert.match(r.clip, /^\[Card answers, copied by hand: the card couldn't send them \(.+\)\. Agent: .*fix what stopped the card/);
-    assert.match(r.clip, /\nTwo calls\n1\. Pick a voice: Bright — “louder”\n2\. Any idea: no answer\n/);
-    const raw = JSON.parse(r.clip.split('\nRaw: ')[1]);
+    assert.match(r.failClip, /^\[Card answers, copied by hand: the card couldn't send them \(.+\)\. Agent: .*fix what stopped the card/);
+    assert.match(r.failClip, /\nTwo calls\n1\. Pick a voice: Bright — “louder”\n2\. Any idea: no answer\n/);
+    const raw = JSON.parse(r.failClip.split('\nRaw: ')[1]);
     assert.deepEqual(raw.values, { rows: { voice: { choice: 'b', comment: 'louder' }, idea: {} } });
-    assert.equal(r.status, 'Copied. Paste it into the chat.');
-    assert.equal(r.hiddenAfterSent, true, 'a later successful send hides the copy button');
+    assert.match(r.status, /^Copied\. Paste it into the chat/);
+    assert.equal(r.visibleAfterSent, true, 'a sent card keeps Copy answers');
+    assert.match(r.sentClip, /^\[Card answers, copied by hand: the card sent them too\. Agent: if the webhook already brought them, this is the same answer/);
+    assert.equal(JSON.parse(r.sentClip.split('\nRaw: ')[1]).attempt, 4);
   });
 
   test('copy with the clipboard blocked shows the answers selected in a text box', () => {
@@ -272,7 +298,7 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       document.execCommand = () => false;
       window.__fetchMode = 'fail';
       $('[data-uc-value="yes"]', c).click();
-      await sleep();
+      await sleep(6000);
       $('[data-uc-copy]', c).click();
       await sleep();
       const area = $('[data-uc-copy-text]', c);
@@ -337,7 +363,7 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       results.missing = $$('[data-uc-media][data-missing]').length;
       window.__fetchMode = 'fail';
       $('[data-uc-value="yes"]', card('yn')).click();
-      await sleep();
+      await sleep(6000);
     `);
     assert.equal(r.missing, 2);
     assert.ok(!JSON.stringify(r.consoleCalls).includes('hooks.example.test'), 'endpoint leaked to console');
@@ -592,12 +618,16 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       await sleep(400);
       const sent = localStorage.getItem(k);
       c.dataset.ucState = 'idle';
+      c.ucCopy = undefined;
+      $('[data-uc-copy]', c).hidden = true;
       window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: sent } }, '*');
       await sleep();
       results.state = c.dataset.ucState;
       results.locked = t.disabled;
       results.calls = fetchCalls.length;
+      results.copyRestored = !$('[data-uc-copy]', c).hidden && /^\\[Card answers, copied by hand/.test(c.ucCopy || '');
     `);
+    assert.equal(r.copyRestored, true, 'the last submission comes back with the draft, so Copy answers still works');
     assert.equal(r.saved, true);
     assert.equal(r.restoredPick, true);
     assert.equal(r.restoredText, 'draft text');
