@@ -63,6 +63,7 @@ test('webhookPrompt has exactly one {{body}}, the request id and card ids', () =
   assert.match(p, /requestId "req_1"/);
   assert.match(p, /cardId in \["yn", "rp"\]/);
   assert.match(p, /webhook\.mjs recover --request-id req_1/);
+  assert.match(p, /"note" in values .*Other notes.*act on it too/, 'the agent acts on Other notes too');
   assert.throws(() => webhookPrompt({ requestId: 'bad id' }));
 });
 

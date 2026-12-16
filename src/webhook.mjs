@@ -37,7 +37,7 @@ export function webhookPrompt({ requestId, cardIds = [] }) {
     '',
     '{{body}}',
     '',
-    `Handle it with the update-cards skill (references/webhook-lifecycle.md): accept only schema "update-cards.response" version 1, requestId "${requestId}", cardId in [${ids}], and values allowed by that card's config. First valid answer per cardId wins; ignore duplicates. Summarize the answer, then continue only work that was already authorized. If the JSON above is missing or empty, the answer was lost in transit: run \`node <skill>/scripts/webhook.mjs recover --request-id ${requestId}\`, and if that finds nothing, ask the user to press Copy answers on the card and paste them.`,
+    `Handle it with the update-cards skill (references/webhook-lifecycle.md): accept only schema "update-cards.response" version 1, requestId "${requestId}", cardId in [${ids}], and values allowed by that card's config. First valid answer per cardId wins; ignore duplicates. A "note" in values is the user's own free text; on a reply card it is "Other notes", things unrelated to the rows: act on it too, within the same limits. Summarize the answer, then continue only work that was already authorized. If the JSON above is missing or empty, the answer was lost in transit: run \`node <skill>/scripts/webhook.mjs recover --request-id ${requestId}\`, and if that finds nothing, ask the user to press Copy answers on the card and paste them.`,
   ].join('\n');
 }
 

@@ -144,7 +144,7 @@ function answerLines(card, values, what) {
     return `${i + 1}. ${row.dataset.ucText}: ${answer || 'no answer'}`;
   });
   if (!rows.length && what) lines.push(`Answer: ${what}`);
-  if (values.note) lines.push(`Note: ${values.note}`);
+  if (values.note) lines.push(`${rows.length ? 'Other notes' : 'Note'}: ${values.note}`);
   return lines;
 }
 
@@ -225,8 +225,8 @@ async function respond(card, form, trigger) {
   let values = collectValues(readControls(form));
   if (card.dataset.ucType === 'reply') {
     values = groupRows(values);
-    if (!answeredRows(values)) {
-      setState(card, 'idle', 'Answer, comment on or snooze at least one item first.');
+    if (!answeredRows(values) && !values.note) {
+      setState(card, 'idle', 'Answer, comment on or snooze an item, or add a note, first.');
       return;
     }
   }

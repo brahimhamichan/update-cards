@@ -103,10 +103,10 @@ The reply card. `status` (required, ≤120): the reply's first line, shown first
 | `status` | `done` (default), `you`, `blocked`, `info`. |
 | `href`, `linkLabel` | A quiet text link on the row. |
 
-**Answers.** When any row has status `you`, the card takes answers: each `you` row gets its chips (if `options`; click a picked chip again to clear it) and always a comment box that can go with a pick or replace it, the closed row shows what was picked, and one **Send all** button (`submitLabel`, ≤32) sends every answer at once with an "n of N answered" count. Each row also has **Snooze** ("not now"): it clears the pick, moves to the next row and comes back as `snoozed: true` (a comment may go with it). **Next** / ⌘↵ moves to the next unanswered row. It needs one answer, comment or snooze to send; skipped rows come back as `{}`. **Snoozed and skipped rows are not answered: put them in your next decisions card**, with updated context. Provision a webhook like any input card. Payload `values`:
+**Answers.** When any row has status `you`, the card takes answers: each `you` row gets its chips (if `options`; click a picked chip again to clear it) and always a comment box that can go with a pick or replace it, the closed row shows what was picked, and one **Send all** button (`submitLabel`, ≤32) sends every answer at once with an "n of N answered" count. Each row also has **Snooze** ("not now"): it clears the pick, moves to the next row and comes back as `snoozed: true` (a comment may go with it). **Next** / ⌘↵ moves to the next unanswered row. The card always ends with an **Other notes** box (optional, ≤2000, right above Send all, no config needed; `noteLabel`/`notePlaceholder` rename it) for anything unrelated to the rows, sent as `note` and dropped when empty. It needs one answer, comment, snooze or note to send; skipped rows come back as `{}`. **Snoozed and skipped rows are not answered: put them in your next decisions card**, with updated context. Provision a webhook like any input card. Payload `values`:
 
 ```json
-{ "rows": { "voice": { "choice": "a", "comment": "louder" }, "logos": { "choice": ["one", "three"] }, "feedback": { "comment": "…" }, "dash": { "snoozed": true }, "cut": {} } }
+{ "rows": { "voice": { "choice": "a", "comment": "louder" }, "logos": { "choice": ["one", "three"] }, "feedback": { "comment": "…" }, "dash": { "snoozed": true }, "cut": {} }, "note": "Also renew the domain" }
 ```
 
 Keep the whole document under 512k characters: resize images to ~900px jpg, keep inlined audio short (mono ~48 kbps).
