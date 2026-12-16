@@ -44,7 +44,7 @@ function header(card, interactive, meta = true, top = '') {
 }
 
 /** Outer <article> for every card. Interactive cards wrap their content in a <form> used only for validation. */
-export function shell(card, ctx, content, { interactive = false, footer = '', meta = true, top = '' } = {}) {
+export function shell(card, ctx, content, { interactive = false, footer = '', meta = true, top = '', note } = {}) {
   const attrs = join(
     ` class="uc-card uc-${card.type}"`,
     ` data-tone="${esc(card.tone ?? 'neutral')}"`,
@@ -52,18 +52,20 @@ export function shell(card, ctx, content, { interactive = false, footer = '', me
     interactive && ` data-uc-card="${esc(card.id)}" data-uc-type="${esc(card.type)}" data-uc-state="idle"`,
   );
   const inner = interactive
-    ? `<form class="uc-form" autocomplete="off">${content}${noteField(card)}${footer}</form>`
+    ? `<form class="uc-form" autocomplete="off">${content}${noteField(card, note)}${footer}</form>`
     : `${content}${footer}`;
   return `<article${attrs}>${header(card, interactive, meta, top)}<div class="uc-content">${inner}</div></article>`;
 }
 
-function noteField(card) {
-  if (!card.allowNote) return '';
+/** The optional free-text note, sent as `values.note`: on `allowNote`, or always when the template passes `note` defaults. */
+function noteField(card, note) {
+  if (!card.allowNote && !note) return '';
   const fid = `${card.id}~note`;
+  const { label = 'Note', placeholder = 'Anything the agent should know', max = 1000 } = note ?? {};
   return join(
     '<div class="uc-field uc-note">',
-    `<label class="uc-label" for="${esc(fid)}">${esc(card.noteLabel ?? 'Note')} <span class="uc-optional">optional</span></label>`,
-    `<textarea class="uc-input" id="${esc(fid)}" name="note" rows="2" maxlength="1000" placeholder="${esc(card.notePlaceholder ?? 'Anything the agent should know')}"></textarea>`,
+    `<label class="uc-label" for="${esc(fid)}">${esc(card.noteLabel ?? label)} <span class="uc-optional">optional</span></label>`,
+    `<textarea class="uc-input" id="${esc(fid)}" name="note" rows="2" maxlength="${max}" placeholder="${esc(card.notePlaceholder ?? placeholder)}"></textarea>`,
     '</div>',
   );
 }

@@ -6,6 +6,7 @@ Notable changes to update-cards are recorded here. Changes stay under **Unreleas
 
 ### Added
 
+- `reply` decision cards (any `you` row) always end with an **Other notes** box above Send all, for anything unrelated to the rows; sent as `values.note` (≤2000), can be sent on its own, and the webhook prompt tells the agent to act on it.
 - Answers can't be lost: `render.mjs` refuses an input card whose T3 webhook prompt has no `{{body}}` or more than one (reads T3's local database, or `--prompt-file`); `scripts/webhook.mjs prompt` prints a correct prompt, `check` tests one, and `recover` reads answers from T3's delivery log.
 - Cards resend a failed answer twice on their own, keep **Copy answers** after a successful send, and keep the last submission with the saved draft.
 - `reply` card: required `status` shown first as a pill (🏁 Settle green, 🙋 Needs you orange, ⛔ Blocked red, ⏳/💬 blue).

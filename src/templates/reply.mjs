@@ -130,7 +130,9 @@ export function render(card, ctx) {
   const label = m ? `${inline(m[1])}<b>${inline(m[2])}</b>${inline(m[3])}` : inline(card.status);
   const status = `<p class="uc-rp-status" data-kind="${statusKind(card.status)}">${label}</p>`;
   const send = interactive && footer(ctx, `<span class="uc-rp-count" data-uc-count aria-live="polite"></span>${submitButton(card.submitLabel ?? 'Send all')}`);
-  return shell(card, ctx, rows + ask, { meta: false, top: status, interactive, footer: send || '' });
+  // Decision cards always end with "Other notes", for anything unrelated to the rows (sent as `values.note`).
+  const note = interactive && { label: 'Other notes', placeholder: 'Anything else, not about the items above', max: 2000 };
+  return shell(card, ctx, rows + ask, { meta: false, top: status, interactive, footer: send || '', note });
 }
 
 const KINDS = [['settle', /^🏁|^settle\b/i], ['you', /^🙋|^needs you/i], ['blocked', /^⛔|^blocked/i], ['working', /^⏳|^working/i]];

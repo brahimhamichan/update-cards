@@ -552,7 +552,7 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
       results.status = $('[data-uc-status]', c).textContent;
     `);
     assert.equal(r.emptyCalls, 0);
-    assert.match(r.emptyStatus, /at least one/);
+    assert.match(r.emptyStatus, /add a note/);
     assert.equal(r.afterPick, true);
     assert.equal(r.afterSecondClick, false, 'clicking a picked chip again clears it');
     assert.equal(r.voiceTag, 'Commented', 'cleared choice keeps the comment');
@@ -563,6 +563,32 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.equal(r.state, 'sent');
     assert.match(r.status, /2 of 3 answered/);
   });
+  test('reply: Other notes alone can send; sent as values.note, empty notes dropped; Copy answers lists them', () => {
+    const card = { type: 'reply', id: 'on', title: 'x', status: '🙋 **Needs you:** x', items: [
+      { id: 'a', text: 'Pick', status: 'you', context: 'c', options: [{ value: 'y', label: 'Yes' }, { value: 'n', label: 'No' }] },
+    ] };
+    const r = runPage([card], LIVE, `
+      const c = card('on');
+      const note = $('textarea[name="note"]', c);
+      results.last = c.querySelector('form').lastElementChild.previousElementSibling === note.closest('.uc-note');
+      results.label = $('label[for="on~note"]', c).textContent;
+      note.value = '   '; note.dispatchEvent(new Event('input', { bubbles: true }));
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.blankCalls = fetchCalls.length;
+      note.value = ' Also renew the domain '; note.dispatchEvent(new Event('input', { bubbles: true }));
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+      results.copy = c.ucCopy;
+    `);
+    assert.equal(r.last, true, 'notes sit at the very bottom, right above the footer with Send all');
+    assert.match(r.label, /^Other notes/);
+    assert.equal(r.blankCalls, 0, 'a blank note is not an answer');
+    assert.deepEqual(r.values, { rows: { a: {} }, note: 'Also renew the domain' });
+    assert.match(r.copy, /Other notes: Also renew the domain/);
+  });
+
   test('reply: Next and Cmd/Ctrl+Enter move to the next row without sending; last row focuses Send all', () => {
     const card = { type: 'reply', id: 'rn', title: 'x', status: '🙋 **Needs you:** x', items: [
       { id: 'a', text: 'A', status: 'you', context: 'c', options: [{ value: '1', label: 'One' }, { value: '2', label: 'Two' }] },

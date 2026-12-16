@@ -382,6 +382,10 @@ test('reply: rows that need the user take answers (chips, multi, comment) and on
   assert.equal(count(html, 'class="uc-input uc-rp-comment"'), 3, 'every answerable row has a comment box');
   assert.ok(html.includes('placeholder="Your idea"') && html.includes('<ul class="uc-rp-ul"><li>one</li><li>two</li></ul>'));
   assert.ok(html.includes('class="uc-rp-icon"') && html.includes('data-uc-count') && html.includes('>Send all</button>'));
+  assert.equal(count(html, 'name="note"'), 1, 'decision cards always end with one Other notes box');
+  assert.ok(/<textarea class="uc-input" id="r7~note" name="note" rows="2" maxlength="2000" placeholder="Anything else, not about the items above">/.test(html));
+  assert.ok(html.indexOf('name="note"') > html.lastIndexOf('data-uc-row=') && html.indexOf('name="note"') < html.indexOf('>Send all</button>'), 'below every row, above Send all');
+  assert.ok(!renderCard({ ...card, items: [{ text: 'Shipped' }] }).html.includes('name="note"'), 'read-only reply cards have no notes box');
   const v = validateCard;
   assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'done', options: card.items[0].options }] })), /only for rows with status/);
   assert.match(JSON.stringify(v({ ...card, items: [{ text: 'A', status: 'you', context: 'c', multi: true }] })), /needs options/);
