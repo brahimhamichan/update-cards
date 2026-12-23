@@ -820,6 +820,12 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-rp-line { min-width: 0; flex: 1; }
 .uc-rp-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 0; color: color-mix(in oklab, var(--c) 70%, var(--uc-card-fg)); }
 .uc-rp-icon .uc-icon { width: 16px; height: 16px; }
+.uc-rp-faces { flex: none; display: flex; margin-top: 1px; }
+.uc-rp-face { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; background: oklch(0.55 0.12 var(--h, 250)); box-shadow: 0 0 0 2px var(--uc-card); }
+.uc-rp-faces[data-n="2"] .uc-rp-face, .uc-rp-faces[data-n="3"] .uc-rp-face { width: 22px; height: 22px; font-size: 9px; }
+.uc-rp-faces .uc-rp-face + .uc-rp-face { margin-left: -8px; }
+.uc-rp-who { display: block; font-size: 12px; font-weight: 600; color: var(--uc-muted); line-height: 1.3; }
+.uc-rp-who i { font-style: normal; font-weight: 500; }
 .uc-rp-picked { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: color-mix(in oklab, var(--uc-success) 75%, var(--uc-card-fg)); background: color-mix(in oklab, var(--uc-success) 14%, var(--uc-card)); }
 .uc-rp-row[data-answered] .uc-rp-num { --c: var(--uc-success); }
 .uc-rp-ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }

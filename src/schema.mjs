@@ -141,6 +141,9 @@ const SCHEMAS = {
       obj({
         id: id(),
         icon: oneOf(...ROW_ICONS),
+        // Who asked: their profile photos replace the icon, like a chat (Signal's people directory has them).
+        from: arr(obj({ name: req(str(80)), avatar: image(), handle: str(80) }), 1, 4),
+        via: str(60),
         text: req(str(140)),
         detail: str(200),
         context: str(4000),
