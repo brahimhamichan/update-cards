@@ -88,6 +88,20 @@ const linksHtml = (links = []) =>
     ? `<p class="uc-rp-links">${links.map((l) => (l.href.startsWith('t3-thread:') ? threadChip(l.label) : `<a class="uc-link" href="${esc(safeRowUrl(l.href))}" target="_blank" rel="noopener noreferrer">${inline(l.label)}${ICONS.external}</a>`)).join('')}</p>`
     : '';
 
+// Up to 3 overlapping photos; a person without one gets their initials.
+const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const hue = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+function people(from, ctx) {
+  const faces = from.slice(0, 3).map((p) => {
+    const src = p.avatar && ctx.images.get(p.avatar)?.dataUri;
+    return src
+      ? `<img class="uc-rp-face" src="${esc(src)}" alt="" width="28" height="28">`
+      : `<span class="uc-rp-face" style="--h:${hue(p.name)}" aria-hidden="true">${esc(initials(p.name))}</span>`;
+  });
+  return `<span class="uc-rp-faces" data-n="${faces.length}" title="${esc(names(from))}">${faces.join('')}</span>`;
+}
+const names = (from) => (from.length > 2 ? `${from[0].name.split(' ')[0]}, ${from[1].name.split(' ')[0]} +${from.length - 2}` : from.map((p) => (from.length > 1 ? p.name.split(' ')[0] : p.name)).join(' & '));
+
 const STATUS = { done: 'Done', you: 'Needs you', blocked: 'Blocked', info: 'Info' };
 
 /**
@@ -103,9 +117,10 @@ export function render(card, ctx) {
           const status = item.status ?? 'done';
           const rowId = item.id ?? String(i + 1);
           const answerable = interactive && status === 'you';
-          const icon = item.icon ? `<span class="uc-rp-icon">${ICONS[item.icon]}</span>` : '';
+          const icon = item.from?.length ? people(item.from, ctx) : item.icon ? `<span class="uc-rp-icon">${ICONS[item.icon]}</span>` : '';
+          const who = item.from?.length ? `<span class="uc-rp-who">${esc(names(item.from))}${item.via ? ` <i>· ${esc(item.via)}</i>` : ''}</span>` : '';
           const picked = answerable ? '<span class="uc-rp-picked" data-uc-picked hidden></span>' : '';
-          const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
+          const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${who}${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
           const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id, i === lastYou));
           return join(
             `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}" data-uc-text="${esc(item.text)}"` : ''}>`,

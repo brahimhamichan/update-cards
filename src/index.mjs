@@ -91,6 +91,7 @@ function imageRefs(card) {
   if (card.type === 'screenshot-proof') return card.shots.map((s, i) => [`shots[${i}]`, s.src]);
   if (card.type === 'reply')
     return (card.items ?? []).flatMap((it, i) => [
+      ...(it.from ?? []).filter((f) => f.avatar).map((f, j) => [`items[${i}].from[${j}].avatar`, f.avatar]),
       ...(it.shots ?? []).map((s, j) => [`items[${i}].shots[${j}]`, s.src]),
       ...(it.media ?? []).flatMap((m, j) => [m.kind === 'image' && [`items[${i}].media[${j}]`, m.src], m.poster && [`items[${i}].media[${j}].poster`, m.poster]].filter(Boolean)),
     ]);

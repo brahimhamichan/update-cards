@@ -92,6 +92,8 @@ The reply card. `status` (required, ≤120): the reply's first line, shown first
 |---|---|
 | `id` | Row id in the payload (default: its number, `"1"`, `"2"`…). Unique. |
 | `icon` | Optional, by name (never emoji): `check alert image video audio doc money user calendar chart mail chat code link rocket bug settings star`. |
+| `from` | Who asked, 1–4 `{name, avatar?, handle?}`: their photos replace `icon`, like a chat. `avatar` is a local file from Signal's people directory (`signal-decisions people --avatars DIR` saves DIR/<handle>.webp). No photo: initials. |
+| `via` | Where they asked, ≤60: `Slack DM`, `#growth`, `Email`. Shown after the name. |
 | `text` (required, ≤140) | The question or result. |
 | `detail` (≤200) | Second line: the one-word replies, e.g. "Reply A, B or keep". |
 | `context` (≤4000) | Opens with the row. **Required** on `you` rows and `ask`. It must be enough to decide without asking: what it is, the facts and numbers, each option and what it does, your pick and why. Blank line = new paragraph; a paragraph of `- ` lines = bullet list; backticks = code; `[label](url)` = link (http(s), mailto, `t3-thread://…`). |
