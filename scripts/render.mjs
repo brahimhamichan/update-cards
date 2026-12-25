@@ -133,7 +133,8 @@ if (answerable.length && webhookUrl) {
   }
   const problem = promptProblem(prompt);
   if (problem) fail(`Refusing the card: ${problem}.\nRecreate the webhook with the prompt from: node scripts/webhook.mjs prompt --request-id ${requestId} ${files.map((f) => `-c ${f}`).join(' ')}`);
-  if (!prompt.includes(requestId)) result.warnings.push(`the webhook prompt doesn't name request id ${requestId}; pass the same --request-id you used in the prompt.`);
+  // A thread inbox (agent-config `inbox prompt`) routes every request id, so it never names one.
+  if (!prompt.includes(requestId) && !prompt.includes('inbox webhook')) result.warnings.push(`the webhook prompt doesn't name request id ${requestId}; pass the same --request-id you used in the prompt.`);
 }
 for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
 if (opts.strict && result.warnings.length) fail('Failing because of warnings (--strict).');
