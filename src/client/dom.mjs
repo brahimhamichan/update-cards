@@ -14,12 +14,15 @@ const STATUS = {
 const data = JSON.parse(document.getElementById('uc-data')?.textContent || '{}');
 const endpoint = typeof data.endpoint === 'string' && data.endpoint ? data.endpoint : null;
 
-// Drafts: every input is saved as it changes, so a card that is reloaded or re-mounted (scrolled away, thread switched)
-// comes back filled in, and a sent card comes back sent. Cards run in an opaque-origin sandbox where localStorage
-// throws, so the frame also posts its state to the host (T3 keeps it per render and posts it back on load).
+// Drafts: every input is saved as it changes, so a card that is reloaded or re-mounted (scrolled away, thread switched,
+// opened in T3's expanded preview) comes back filled in, and a sent card comes back sent. Cards run in an opaque-origin
+// sandbox where localStorage throws, so live cards save to the card state store (data.state, a random per-card key) and
+// load from it on open and whenever the frame gets focus again. Each card's draft carries `at`; the newer copy wins.
+// The frame also posts its state to the host (hosts that keep it post it back on load).
 const STATE_SAVE = 't3/notifications/state-changed';
 const STATE_LOAD = 't3/notifications/state';
 const framed = window.parent !== window;
+const store = typeof data.state?.url === 'string' && /^https:\/\//.test(data.state.url) ? data.state.url : null;
 const storage = (() => {
   try {
     const s = window.localStorage;
@@ -35,7 +38,9 @@ try {
   drafts = JSON.parse(storage?.getItem(draftKey) || '{}') || {};
 } catch {}
 let saveTimer;
+let lastEdit = 0;
 function saveDrafts() {
+  lastEdit = Date.now();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const state = JSON.stringify(drafts);
@@ -43,15 +48,42 @@ function saveDrafts() {
       storage?.setItem(draftKey, state);
     } catch {}
     if (framed) window.parent.postMessage({ jsonrpc: '2.0', method: STATE_SAVE, params: { state } }, '*');
+    // text/plain keeps it a simple request (no CORS preflight); keepalive lets it finish if the frame is torn down.
+    if (store) fetch(store, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ v: 1, at: Date.now(), cards: drafts }), keepalive: true }).catch(() => {});
   }, 250);
 }
+
+/** Take every card draft that is newer than ours, and show it. */
+function merge(incoming) {
+  if (!incoming || typeof incoming !== 'object') return;
+  for (const [id, draft] of Object.entries(incoming)) {
+    if (!draft || typeof draft !== 'object' || (drafts[id] && (drafts[id].at || 0) > (draft.at || 0))) continue;
+    drafts[id] = draft;
+    const card = [...document.querySelectorAll('[data-uc-card]')].find((c) => c.dataset.ucCard === id);
+    if (card) restore(card);
+  }
+}
+
+let pulling = 0;
+async function pull() {
+  // Skip while the user is typing here: their save is about to land and is the newest copy anyway.
+  if (!store || Date.now() - pulling < 2000 || Date.now() - lastEdit < 2000) return;
+  pulling = Date.now();
+  try {
+    const res = await fetch(store, { cache: 'no-store' });
+    if (res.status === 200) merge((await res.json())?.cards);
+  } catch {}
+}
+window.addEventListener('focus', pull);
+document.documentElement.addEventListener('pointerenter', pull);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && pull());
 
 function snapshot(card) {
   const form = card.querySelector('form');
   const fields = [...form.elements].filter((el) => el.name && el.type !== 'button' && el.type !== 'submit').map((el) => (el.type === 'radio' || el.type === 'checkbox' ? [el.name, el.value, el.checked] : [el.name, el.value]));
   const state = card.dataset.ucState === 'sent' ? 'sent' : undefined;
   // The last submission stays with the draft, so Copy answers still works after the card is reloaded.
-  drafts[card.dataset.ucCard] = { fields, state, status: state && card.querySelector('[data-uc-status]')?.textContent, copy: card.ucCopy };
+  drafts[card.dataset.ucCard] = { at: Date.now(), fields, state, status: state && card.querySelector('[data-uc-status]')?.textContent, copy: card.ucCopy };
   saveDrafts();
 }
 
@@ -78,11 +110,8 @@ window.addEventListener('message', (event) => {
   const d = event.data;
   if (event.source !== window.parent || d?.jsonrpc !== '2.0' || d.method !== STATE_LOAD || typeof d.params?.state !== 'string') return;
   try {
-    drafts = JSON.parse(d.params.state) || {};
-  } catch {
-    return;
-  }
-  document.querySelectorAll('[data-uc-card]').forEach(restore);
+    merge(JSON.parse(d.params.state));
+  } catch {}
 });
 
 const quote = (text) => (text ? `“${text}”` : '');
@@ -410,5 +439,6 @@ function updateProgress(card) {
 }
 
 document.querySelectorAll('[data-uc-card]').forEach(wireCard);
-// Ask the host for this render's saved state (T3 answers with STATE_LOAD; other hosts ignore it).
+// Load this card's saved state: the store for live cards, and the host for hosts that keep it (others ignore the ask).
+pull();
 if (framed) window.parent.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state-request', params: {} }, '*');

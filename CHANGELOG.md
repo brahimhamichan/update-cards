@@ -6,6 +6,7 @@ Notable changes to update-cards are recorded here. Changes stay under **Unreleas
 
 ### Added
 
+- Card state store (`store/`, a Cloudflare Worker + D1): live input cards save drafts and sent answers to it under a random per-card key and load them back on open and on focus, so answers survive reloads, thread switches and T3's expanded preview (T3 frames have no storage of their own). The newer copy wins. `render.mjs` reads the store URL from `UPDATE_CARDS_STATE_URL` or `~/.config/update-cards/config.json`, keeps each request's key in `~/.local/state/update-cards` (re-renders reuse it), and `--no-state` turns it off; `webhook.mjs recover` and `saved` read what a card saved.
 - `reply` decision cards (any `you` row) always end with an **Other notes** box above Send all, for anything unrelated to the rows; sent as `values.note` (≤2000), can be sent on its own, and the webhook prompt tells the agent to act on it.
 - Answers can't be lost: `render.mjs` refuses an input card whose T3 webhook prompt has no `{{body}}` or more than one (reads T3's local database, or `--prompt-file`); `scripts/webhook.mjs prompt` prints a correct prompt, `check` tests one, and `recover` reads answers from T3's delivery log.
 - Cards resend a failed answer twice on their own, keep **Copy answers** after a successful send, and keep the last submission with the saved draft.

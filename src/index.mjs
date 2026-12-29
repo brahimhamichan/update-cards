@@ -85,6 +85,21 @@ export function checkWebhookUrl(value) {
   return url.href;
 }
 
+/**
+ * Validate a card state store URL: https only, no credentials, query or hash (the path carries the card's key).
+ * @param {string} value
+ */
+export function checkStateUrl(value) {
+  let url;
+  try {
+    url = new URL(String(value).trim());
+  } catch {
+    throw new Error('State URL is not a valid absolute URL.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('State URL must be a plain https URL.');
+  return url.href;
+}
+
 /** Every local-or-data image a card shows, as [label, src] pairs. */
 function imageRefs(card) {
   if (card.type === 'image-choice') return card.options.map((o) => [o.id, o.src]);
@@ -186,6 +201,8 @@ function resolveVideos(cards, baseDir, warnings) {
  * @param {object} [options]
  * @param {string} [options.webhookUrl] callback endpoint; omit for an honest local preview that never sends
  * @param {string} [options.requestId] runtime id echoed in every payload; required with webhookUrl
+ * @param {string} [options.stateUrl] card state store URL for this render (https, ends in its random key): live input
+ *   cards save drafts there and load them back, so answers survive reloads and T3's expanded preview
  * @param {string} [options.baseDir] directory for relative image and video paths (default: cwd)
  * @param {string} [options.title] document <title>
  * @returns {{ html: string, mode: 'live' | 'preview', requestId: string, cards: { id: string, type: string, interactive: boolean }[], warnings: string[] }}
@@ -209,13 +226,15 @@ export function renderCards(input, options = {}) {
   const ctx = { live: Boolean(endpoint), images: resolveImages(cards, baseDir, warnings), videos };
   const body = cards.map((card) => TEMPLATES[card.type].render(card, ctx)).join('\n');
   const needsScript = cards.some(isInteractive);
+  const stateUrl = endpoint && needsScript && options.stateUrl ? checkStateUrl(options.stateUrl) : null;
   // Markup markers contain `<`/`"`, which escaped config text can never produce.
   const hasGallery = body.includes('<button type="button" class="uc-view" data-uc-zoom');
   const needsMedia = hasGallery || body.includes('" data-uc-fullscreen>');
   const { css, js, mediaJs } = assets();
   // Defense in depth: no external fetches except the configured webhook origin and exact walkthrough video origins,
   // no form posts, no <base> hijack.
-  const csp = `connect-src ${endpoint && needsScript ? new URL(endpoint).origin : "'none'"}; img-src data:; media-src ${mediaSrc.join(' ') || "'none'"}; form-action 'none'; base-uri 'none'; object-src 'none'`;
+  const connect = endpoint && needsScript ? [...new Set([endpoint, stateUrl].filter(Boolean).map((u) => new URL(u).origin))].join(' ') : "'none'";
+  const csp = `connect-src ${connect}; img-src data:; media-src ${mediaSrc.join(' ') || "'none'"}; form-action 'none'; base-uri 'none'; object-src 'none'`;
   const title = options.title ?? cards[0].title;
 
   const html = [
@@ -232,7 +251,7 @@ export function renderCards(input, options = {}) {
     '<body>',
     `<main class="uc-stack">\n${body}\n</main>`,
     hasGallery && LIGHTBOX,
-    needsScript && `<script type="application/json" id="uc-data">${jsonForScript({ v: 1, endpoint, requestId })}</script>`,
+    needsScript && `<script type="application/json" id="uc-data">${jsonForScript({ v: 1, endpoint, requestId, ...(stateUrl && { state: { url: stateUrl } }) })}</script>`,
     needsScript && `<script>\n${js}\n</script>`,
     needsMedia && `<script>\n${mediaJs}\n</script>`,
     '</body>',
