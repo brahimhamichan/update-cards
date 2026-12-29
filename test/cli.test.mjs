@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { CARDS, ENDPOINT, ROOT, dataBlock, tempDir } from './helpers.mjs';
@@ -8,11 +8,15 @@ import { CARDS, ENDPOINT, ROOT, dataBlock, tempDir } from './helpers.mjs';
 const URL_SECRET = 'https://hooks.example.test/secret-path-123';
 // A prompt that carries the answer once, for webhooks the renderer can't look up in T3.
 const PROMPT_DIR = tempDir();
+const STATE_DIR = tempDir();
 const GOOD_PROMPT = join(PROMPT_DIR, 'prompt.txt');
 writeFileSync(GOOD_PROMPT, 'update-cards response for request req_mine.\n\n{{body}}\n');
 function run(args, env = {}) {
   const clean = { ...process.env, T3_STATE_DB: join(PROMPT_DIR, 'no-t3.sqlite') };
   delete clean.UPDATE_CARDS_WEBHOOK_URL;
+  // Never the real card state store or its local index.
+  clean.UPDATE_CARDS_STATE_URL = '';
+  clean.UPDATE_CARDS_STATE_DIR = join(STATE_DIR, 'index');
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts/render.mjs'), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...clean, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -116,4 +120,31 @@ test('invalid config fails with path-specific error and no output', () => {
   assert.notEqual(r.code, 0);
   assert.match(r.err, /minChecked/);
   assert.throws(() => readFileSync(out));
+});
+
+test('live cards save to the card state store; the key is kept per request id and reused', () => {
+  const dir = tempDir();
+  const card = writeCard(dir, 'c.json', CARDS['yes-no']);
+  const index = join(dir, 'index');
+  const env = { UPDATE_CARDS_WEBHOOK_URL: URL_SECRET, UPDATE_CARDS_STATE_URL: 'https://store.example.test/', UPDATE_CARDS_STATE_DIR: index };
+  const render = (out, extra = []) => run(['-c', card, '-o', join(dir, out), '--webhook-env', '--request-id', 'req_mine', '--prompt-file', GOOD_PROMPT, ...extra], env);
+  const r = render('a.html');
+  assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(r.out).saves, true);
+  const html = readFileSync(join(dir, 'a.html'), 'utf8');
+  const { state } = dataBlock(html);
+  assert.match(state.url, /^https:\/\/store\.example\.test\/v1\/state\/[A-Za-z0-9_-]{24}$/);
+  assert.match(html, /connect-src https:\/\/hooks\.example\.test https:\/\/store\.example\.test;/);
+  const record = JSON.parse(readFileSync(join(index, 'req_mine.json'), 'utf8'));
+  assert.equal(record.stateUrl, state.url);
+  assert.deepEqual(record.cards, ['yn']);
+  assert.equal(render('b.html').code, 0);
+  assert.equal(dataBlock(readFileSync(join(dir, 'b.html'), 'utf8')).state.url, state.url, 'same request id, same saved answers');
+  assert.equal(render('c.html', ['--no-state']).code, 0);
+  assert.equal(dataBlock(readFileSync(join(dir, 'c.html'), 'utf8')).state, undefined);
+  // Preview cards (no webhook) never save.
+  const p = run(['-c', card, '-o', join(dir, 'p.html'), '--demo'], { UPDATE_CARDS_STATE_URL: 'https://store.example.test', UPDATE_CARDS_STATE_DIR: join(dir, 'none') });
+  assert.equal(p.code, 0, p.err);
+  assert.equal(dataBlock(readFileSync(join(dir, 'p.html'), 'utf8')).state, undefined);
+  assert.ok(!existsSync(join(dir, 'none')));
 });

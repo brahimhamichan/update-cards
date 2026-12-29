@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { parseT3Webhook, placeholders, promptProblem, webhookPrompt } from '../src/webhook.mjs';
 import { CARDS, ROOT, tempDir } from './helpers.mjs';
 
+const STATE_DIR = tempDir();
 const TASK = 'scheduled-task:11111111-2222-3333-4444-555555555555';
 const TOKEN = 'tok_secret_abc';
 const URL = `https://relay.t3.codes/v1/hooks/0123456789abcdef/${encodeURIComponent(TASK)}/${TOKEN}`;
@@ -30,6 +32,9 @@ function fixtureDb(dir, { prompt, enabled = 1 }) {
 function node(script, args, env = {}) {
   const clean = { ...process.env };
   delete clean.UPDATE_CARDS_WEBHOOK_URL;
+  // Never the real card state store or its local index.
+  clean.UPDATE_CARDS_STATE_URL = '';
+  clean.UPDATE_CARDS_STATE_DIR = join(STATE_DIR, 'index');
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts', script), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...clean, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -144,6 +149,40 @@ test('webhook.mjs prompt / check / recover', () => {
   assert.equal(found.length, 1, 'only update-cards answers for that request');
   assert.deepEqual(found[0].payload.values, { answer: 'yes' });
   const none = node('webhook.mjs', ['recover', '--request-id', 'req_nothing'], { T3_STATE_DB: db });
-  assert.match(none.out, /No answers logged .*Copy answers/);
+  assert.match(none.out, /No answers logged [\s\S]*Copy answers/);
   assert.equal(node('webhook.mjs', ['recover', '--request-id', 'x'], { T3_STATE_DB: join(dir, 'missing.sqlite') }).code, 1);
+});
+
+test('recover and saved also read what the card saved to the state store', async () => {
+  const dir = tempDir();
+  const saved = { yn: { at: 1767000000000, state: 'sent', fields: [['answer', 'yes']], copy: 'Card answers: yes' } };
+  const server = createServer((req, res) => {
+    if (req.url === '/v1/state/key_aaaaaaaaaaaaaaaaaaaaaaaa') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ v: 1, at: 1, cards: saved }));
+    } else res.writeHead(204).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const index = join(dir, 'index');
+  mkdirSync(index);
+  writeFileSync(join(index, 'req_lost.json'), JSON.stringify({ requestId: 'req_lost', stateUrl: `http://127.0.0.1:${server.address().port}/v1/state/key_aaaaaaaaaaaaaaaaaaaaaaaa` }));
+  const run = (args) =>
+    new Promise((resolve) => {
+      const env = { ...process.env, UPDATE_CARDS_STATE_DIR: index, T3_STATE_DB: join(dir, 'missing.sqlite') };
+      const child = spawn(process.execPath, [join(ROOT, 'scripts/webhook.mjs'), ...args], { env });
+      let out = '';
+      child.stdout.on('data', (d) => (out += d));
+      child.on('close', (code) => resolve({ code, out }));
+    });
+  try {
+    const r = await run(['recover', '--request-id', 'req_lost']);
+    assert.equal(r.code, 0, 'saved answers still come back when T3 has no log');
+    assert.match(r.out, /Saved on card yn \(sent, [^)]+\):\nCard answers: yes/);
+    const j = await run(['saved', '--request-id', 'req_lost']);
+    assert.equal(j.code, 0);
+    assert.deepEqual(JSON.parse(j.out), saved);
+    assert.equal((await run(['saved', '--request-id', 'req_unknown'])).code, 1);
+  } finally {
+    server.close();
+  }
 });

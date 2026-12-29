@@ -122,7 +122,9 @@ node scripts/render.mjs -c card.json -o card.html \
 # hook.local.json: {"webhookUrl": "https://your-callback.example/…"}
 ```
 
-The webhook task's prompt must carry the answer exactly once: make it with `node scripts/webhook.mjs prompt --request-id req_123 -c card.json`. The renderer checks it (from T3's local database, or `--prompt-file`) and refuses a card whose prompt would drop or duplicate the answers. `node scripts/webhook.mjs recover --request-id req_123` reads answers T3 logged, and every card offers **Copy answers** so the user can paste them into the chat.
+The webhook task's prompt must carry the answer exactly once: make it with `node scripts/webhook.mjs prompt --request-id req_123 -c card.json`. The renderer checks it (from T3's local database, or `--prompt-file`) and refuses a card whose prompt would drop or duplicate the answers. `node scripts/webhook.mjs recover --request-id req_123` reads answers T3 logged and what the card saved, and every card offers **Copy answers** so the user can paste them into the chat.
+
+**Card state store.** T3 renders cards in a sandbox with no storage, so a live input card saves its drafts and sent answers to a small store (`store/`: a Cloudflare Worker + D1; deploy with `CLOUDFLARE_ACCOUNT_ID=<account> npx cf deploy` from that folder) under a random per-card key, and loads them back on open and whenever the frame gets focus. Answers then survive reloads, thread switches and T3's expanded preview, and the newer copy wins between two open copies. Point the renderer at it with `UPDATE_CARDS_STATE_URL` or `{"stateUrl": "https://…"}` in `~/.config/update-cards/config.json`; without one, cards behave as before. Keys are kept per request id in `~/.local/state/update-cards`. Cards carry drafts and answers there, never secrets.
 
 `--webhook-env` reads `UPDATE_CARDS_WEBHOOK_URL`. Never put a real callback URL in command arguments, source control, screenshots, or public examples. The CLI does not print it, but a live rendered HTML file necessarily contains the endpoint; keep that file private.
 

@@ -6,12 +6,13 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { loadCard, renderCards, validateCard } from '../src/index.mjs';
+import { stateBase, stateUrlFor, writeIndex } from '../src/state.mjs';
 import { promptProblem, readT3Task } from '../src/webhook.mjs';
 
 const USAGE = `Usage:
   node scripts/render.mjs --config <card.json> [--config <more.json>] --output <file.html|->
                           [--request-id <id>] [--title <text>] [--strict] [--demo]
-                          [--webhook-env [NAME] | --webhook-file <path.local.json>] [--prompt-file <file>]
+                          [--webhook-env [NAME] | --webhook-file <path.local.json>] [--prompt-file <file>] [--no-state]
   node scripts/render.mjs --check <card.json>...
 
 Webhook (opt-in; omitted = preview mode that never sends):
@@ -22,6 +23,10 @@ database (T3_STATE_DB, default ~/.t3/userdata/statev2.sqlite); where it can't, -
 exact prompt given to schedule_task. Make one with: node scripts/webhook.mjs prompt --request-id <id> -c <card.json>
 A request id is generated when a webhook is used without --request-id. The summary printed
 on completion lists mode, requestId, and card ids (never the URL).
+Live input cards save drafts and answers to the card state store (env UPDATE_CARDS_STATE_URL, or {"stateUrl"} in
+~/.config/update-cards/config.json), so they survive reloads and T3's expanded preview. The key for each request id
+is kept in ~/.local/state/update-cards; read what a card saved with: node scripts/webhook.mjs recover --request-id <id>.
+--no-state turns it off for one render.
 Cards that take answers need a webhook, or the user's answers go nowhere. --demo renders them
 without one, for tests and examples only: Send then says "Demo only" and sends nothing.`;
 
@@ -53,6 +58,7 @@ try {
       check: { type: 'boolean' },
       strict: { type: 'boolean' },
       demo: { type: 'boolean' },
+      'no-state': { type: 'boolean' },
       'prompt-file': { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -102,9 +108,17 @@ if (opts['webhook-env']) {
 
 const requestId = opts['request-id'] ?? (webhookUrl ? `req_${randomBytes(9).toString('base64url')}` : undefined);
 
+const base = webhookUrl && !opts['no-state'] ? stateBase() : null;
+let stateUrl;
+try {
+  stateUrl = base ? stateUrlFor(requestId, base) : undefined;
+} catch (error) {
+  fail(error.message);
+}
+
 let result;
 try {
-  result = renderCards(files.map(loadCard), { webhookUrl, requestId, title: opts.title });
+  result = renderCards(files.map(loadCard), { webhookUrl, requestId, title: opts.title, stateUrl });
 } catch (error) {
   fail(error.message);
 }
@@ -139,7 +153,9 @@ if (answerable.length && webhookUrl) {
 for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
 if (opts.strict && result.warnings.length) fail('Failing because of warnings (--strict).');
 
-const summary = { output: opts.output, bytes: Buffer.byteLength(result.html), mode: result.mode, requestId: result.requestId, cards: result.cards, warnings: result.warnings };
+const saves = Boolean(stateUrl && result.html.includes('"state":{"url"'));
+if (saves) writeIndex({ requestId, stateUrl, cards: result.cards.map((c) => c.id), output: opts.output === '-' ? null : opts.output, renderedAt: new Date().toISOString() });
+const summary = { output: opts.output, saves, bytes: Buffer.byteLength(result.html), mode: result.mode, requestId: result.requestId, cards: result.cards, warnings: result.warnings };
 if (opts.output === '-') {
   process.stdout.write(result.html);
   process.stderr.write(`${JSON.stringify(summary)}\n`);

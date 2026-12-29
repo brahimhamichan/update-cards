@@ -690,4 +690,38 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.deepEqual(r.values, { rows: { a: { snoozed: true }, b: { comment: 'ok' } } });
     assert.match(r.status, /1 of 2 answered · 1 snoozed/);
   });
+  test('live cards save drafts to the card state store and take newer copies from it on focus', () => {
+    const STORE = 'https://store.example.test/v1/state/key_aaaaaaaaaaaaaaaaaaaaaaaa';
+    const card = { type: 'reply', id: 'rd', title: 'T', status: '🙋 **Needs you:** x', items: [{ id: 'b', text: 'B', status: 'you', context: 'c' }] };
+    const r = runPage([card], { ...LIVE, stateUrl: STORE }, `
+      let remote = null;
+      const saves = [];
+      window.fetch = (url, opts = {}) => {
+        if (url !== '${STORE}') { fetchCalls.push({ url, opts }); return Promise.resolve({}); }
+        if (opts.method === 'POST') { saves.push(JSON.parse(opts.body)); return Promise.resolve({ status: 204 }); }
+        return Promise.resolve(remote ? { status: 200, json: async () => remote } : { status: 204 });
+      };
+      const c = card('rd');
+      const t = $('textarea[name="row~b~comment"]', c);
+      t.value = 'typed here'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(400);
+      results.saved = saves.at(-1);
+      await sleep(2100);
+      remote = { v: 1, at: 1, cards: { rd: { at: 1, fields: [['row~b~comment', 'older copy']] } } };
+      window.dispatchEvent(new Event('focus'));
+      await sleep(100);
+      results.afterOlder = t.value;
+      await sleep(2100);
+      remote = { v: 1, at: Date.now() + 5000, cards: { rd: { at: Date.now() + 5000, fields: [['row~b~comment', 'typed in the expanded view']] } } };
+      window.dispatchEvent(new Event('focus'));
+      await sleep(100);
+      results.afterNewer = t.value;
+      results.tag = $('[data-uc-row="b"] [data-uc-picked]', c).textContent;
+    `);
+    assert.equal(r.saved.v, 1);
+    assert.deepEqual(r.saved.cards.rd.fields.find((f) => f[0] === 'row~b~comment'), ['row~b~comment', 'typed here']);
+    assert.equal(r.afterOlder, 'typed here', 'an older saved copy never overwrites newer typing');
+    assert.equal(r.afterNewer, 'typed in the expanded view');
+    assert.equal(r.tag, 'Commented');
+  });
 });
