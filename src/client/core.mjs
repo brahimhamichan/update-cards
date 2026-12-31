@@ -56,7 +56,7 @@ export function groupRows(values) {
   const rows = {};
   const rest = {};
   for (const [key, value] of Object.entries(values)) {
-    const m = /^row~(.+)~(choice|comment|snooze)$/.exec(key);
+    const m = /^row~(.+)~(choice|comment|snooze|draft\d*)$/.exec(key);
     if (!m) {
       rest[key] = value;
       continue;
@@ -70,6 +70,26 @@ export function groupRows(values) {
     if (!empty) row[m[2]] = value;
   }
   return { rows, ...rest };
+}
+
+const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escText = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
+
+/**
+ * A message draft as it will read when sent: paragraphs, line breaks, **bold**, and @mentions / #channels as chips.
+ * Shared by the renderer and the browser (the editor redraws it as the user types). Mentions are "@First Last" or "@handle".
+ */
+export function messageHtml(text) {
+  const mark = (line) =>
+    escText(line)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[\s(])(@[A-Z][\w'’.-]*(?: [A-Z][\w'’-]*)?|@[\w.-]+|#[a-z0-9][\w-]*)/g, '$1<span class="uc-draft-tag">$2</span>');
+  return String(text ?? '')
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${p.split('\n').map(mark).join('<br>')}</p>`)
+    .join('');
 }
 
 /** Count rows with a choice, a comment or a snooze. */

@@ -19,6 +19,17 @@ export function stateBase(env = process.env) {
   }
 }
 
+/** Open-page templates for reply row icons ({"links": {"signal", "thread"}} in the config file); env UPDATE_CARDS_LINKS='' turns them off. */
+export function linkTemplates(env = process.env) {
+  if (env.UPDATE_CARDS_LINKS !== undefined) return {};
+  try {
+    const links = JSON.parse(readFileSync(join(env.HOME || homedir(), '.config/update-cards/config.json'), 'utf8')).links ?? {};
+    return Object.fromEntries(['signal', 'thread'].filter((k) => typeof links[k] === 'string' && /^https:\/\//.test(links[k])).map((k) => [k, links[k]]));
+  } catch {
+    return {};
+  }
+}
+
 /** Local record of every live card render (key per request id), kept outside any repo. */
 export const indexDir = (env = process.env) => env.UPDATE_CARDS_STATE_DIR || join(env.HOME || homedir(), '.local/state/update-cards');
 const indexFile = (requestId, env) => {

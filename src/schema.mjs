@@ -148,6 +148,10 @@ const SCHEMAS = {
         detail: str(200),
         context: str(4000),
         links: arr(obj({ label: req(str(80)), href: req(str(2048)) }), 1, 8),
+        // One-click icons on the row: its open Signal card id, its Slack message link, its T3 thread link.
+        signal: str(128),
+        slack: str(2048, { web: true }),
+        thread: str(2048),
         shots: arr(obj({ src: req(image()), alt: req(str(160)), caption: str(160) }), 1, 3),
         media: arr(rowMedia, 1, 4),
         options: arr(obj({ value: req(str(64)), label: req(str(80)), recommended: bool() }), 2, 8),
@@ -237,6 +241,8 @@ const CHECKS = {
       if (item?.multi && !item.options) errors.push(err(`items[${i}].multi`, 'needs options'));
       if (item?.placeholder && item.status !== 'you') errors.push(err(`items[${i}].placeholder`, 'only for rows with status "you"'));
       uniqueIds('value')(item?.options, `items[${i}].options`, errors);
+      if (item?.signal && !/^[A-Za-z0-9_.:-]{1,128}$/.test(item.signal)) errors.push(err(`items[${i}].signal`, 'must be a Signal card id'));
+      if (item?.thread && !/^t3-thread:\/\/v2\/[^/\s]+\/\S+$/.test(item.thread)) errors.push(err(`items[${i}].thread`, 'must be a t3-thread://v2/<environment>/<thread> link'));
       item?.links?.forEach((l, j) => l?.href && !safeRowUrl(l.href) && errors.push(err(`items[${i}].links[${j}].href`, 'must be an absolute http(s), mailto or t3-thread:// URL')));
     });
     uniqueIds('id', 'row id')(c.items, 'items', errors);

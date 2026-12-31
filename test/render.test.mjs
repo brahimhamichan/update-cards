@@ -429,3 +429,28 @@ test('caveman check warns on long titles, rows and context lines', async () => {
   assert.match(w[2], /items\[0\]\.context: 1 line\(s\) over 25 words/);
   assert.deepEqual(cavemanWarnings({ id: 'ok', title: 'Ship it?', items: [{ text: 'Pick a voice', context: '- A: calm\n- B: bright\n\nPick: A.' }] }), []);
 });
+
+test('reply rows: Signal, Slack and thread icons open https links; without templates they show but do not link', () => {
+  const card = {
+    type: 'reply', id: 'go', title: 'T', status: '🙋 **Needs you:** x',
+    items: [{ id: 'a', text: 'A', status: 'info', signal: 'card-1', slack: 'https://acme.slack.com/archives/C1/p1', thread: 't3-thread://v2/env-1/mcp:th%201' }],
+  };
+  const links = { signal: 'https://open.example.test/s/{id}', thread: 'https://open.example.test/t/{env}/{id}' };
+  const { html } = renderCards([card], { links });
+  assert.match(html, /<a class="uc-rp-go" data-kind="signal" href="https:\/\/open\.example\.test\/s\/card-1"/);
+  assert.match(html, /<a class="uc-rp-go" data-kind="slack" href="https:\/\/acme\.slack\.com\/archives\/C1\/p1"/);
+  assert.match(html, /<a class="uc-rp-go" data-kind="thread" href="https:\/\/open\.example\.test\/t\/env-1\/mcp%3Ath%201"/);
+  const bare = renderCards([card]).html;
+  assert.match(bare, /<span class="uc-rp-go" data-kind="signal" data-off/);
+  assert.match(bare, /<span class="uc-rp-go" data-kind="thread" data-off/);
+  for (const bad of [{ signal: 'bad id!' }, { thread: 'https://x.test' }, { slack: 'javascript:alert(1)' }]) assert.ok(validateCard({ ...card, items: [{ ...card.items[0], ...bad }] }).length, JSON.stringify(bad));
+});
+
+test('reply context: **bold**, visible bullets, and a quoted draft with its label; drafts only editable in answer rows', () => {
+  const context = 'Why.\n\n- **Yes:** go\n\nDraft (#ch):\n\n> hi @Sam\n\n> second';
+  const html = renderCards([{ type: 'reply', id: 'b', title: 'T', status: 'x', items: [{ id: 'r', text: 'R', status: 'info', context }] }]).html;
+  assert.match(html, /<li><b>Yes:<\/b> go<\/li>/);
+  assert.match(html, /<span class="uc-draft-label">Draft \(#ch\)<\/span>/);
+  assert.match(html, /<p>hi <span class="uc-draft-tag">@Sam<\/span><\/p><p>second<\/p>/, 'quote paragraphs split by a blank line stay one draft');
+  assert.doesNotMatch(html, /Draft \(#ch\):<\/p>|data-uc-draft-edit/);
+});

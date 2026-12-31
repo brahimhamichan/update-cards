@@ -34,6 +34,7 @@ function node(script, args, env = {}) {
   delete clean.UPDATE_CARDS_WEBHOOK_URL;
   // Never the real card state store or its local index.
   clean.UPDATE_CARDS_STATE_URL = '';
+  clean.UPDATE_CARDS_LINKS = '';
   clean.UPDATE_CARDS_STATE_DIR = join(STATE_DIR, 'index');
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts', script), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...clean, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };

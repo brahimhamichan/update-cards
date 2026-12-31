@@ -17,8 +17,9 @@ export function cavemanWarnings(card) {
     if (typeof item?.text === 'string' && words(item.text) > LIMITS.rowText) warn(`${at}.text`, `${words(item.text)} words, max ${LIMITS.rowText}`);
     if (typeof item?.detail === 'string' && words(item.detail) > LIMITS.detail) warn(`${at}.detail`, `${words(item.detail)} words, max ${LIMITS.detail}`);
     if (typeof item?.context !== 'string') return;
-    if (words(item.context) > LIMITS.context) warn(`${at}.context`, `${words(item.context)} words, max ${LIMITS.context}; use bullets`);
-    const long = sentences(item.context).filter((s) => words(s) > LIMITS.sentence).length;
+    const prose = item.context.split('\n').filter((l) => !/^\s*>/.test(l)).join('\n'); // quoted drafts don't count
+    if (words(prose) > LIMITS.context) warn(`${at}.context`, `${words(item.context)} words, max ${LIMITS.context}; use bullets`);
+    const long = sentences(prose).filter((s) => words(s) > LIMITS.sentence).length;
     if (long) warn(`${at}.context`, `${long} line(s) over ${LIMITS.sentence} words`);
   });
   return out;

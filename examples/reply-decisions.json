@@ -22,7 +22,8 @@
           "value": "archive",
           "label": "Archive now"
         }
-      ]
+      ],
+      "signal": "archive-old-drafts"
     },
     {
       "id": "interviews",
@@ -69,7 +70,7 @@
       "text": "Sarah: build a manager dashboard in AI Coach?",
       "detail": "Reply yes or no",
       "status": "you",
-      "context": "- Sarah (coach) sent a Loom of a manager dashboard she built in Claude.\n- It shows: coach scorecard, retention vs 30% target, at-risk clients, call QC, PIPs, weekly report.\n- AI Coach has most of it. Missing: one manager page per coach, retention per coach, PIPs, weekly manager report.\n\n- Yes: we build a Leads-only Management page. Scorecard first, then PIPs, then weekly report.\n- No: I thank her, not now.\n\nPIPs touch people's jobs, so this needs your yes.",
+      "context": "- Sarah (coach) sent a Loom of a manager dashboard she built in Claude.\n- It shows: coach scorecard, retention vs 30% target, at-risk clients, call QC, PIPs, weekly report.\n- AI Coach has most of it. Missing: one manager page per coach, retention per coach, PIPs, weekly manager report.\n\n- Yes: we build a Leads-only Management page. Scorecard first, then PIPs, then weekly report.\n- No: I thank her, not now.\n\nDraft (to Sarah):\n\n> Love this Sarah! 🙌 We're adding a manager page to AI Coach, scorecard first\n>\n> I'll share it with you to try before it goes to everyone\n\nPIPs touch people's jobs, so this needs your yes.",
       "options": [
         {
           "value": "yes",
@@ -79,7 +80,8 @@
           "value": "no",
           "label": "No"
         }
-      ]
+      ],
+      "slack": "https://example.slack.com/archives/C0000000000/p1700000000000000"
     }
   ],
   "submitLabel": "Send all"

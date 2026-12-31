@@ -101,6 +101,7 @@ function restore(card) {
   }
   if (typeof draft.copy === 'string') card.ucCopy = draft.copy;
   checkGroups(form);
+  card.querySelectorAll('[data-uc-draft]').forEach(syncDraft);
   updateProgress(card);
   updateRows(card);
   if (draft.state === 'sent') setState(card, 'sent', draft.status);
@@ -133,7 +134,7 @@ function describe(card, values, trigger) {
 
 function readControls(form) {
   return [...form.elements]
-    .filter((el) => el.name && !el.disabled && el.type !== 'button' && el.type !== 'submit')
+    .filter((el) => el.name && !el.disabled && el.type !== 'button' && el.type !== 'submit' && !(el.dataset.ucOriginal !== undefined && !draftEdited(el)))
     .map((el) => ({ name: el.name, kind: el.type, value: el.value, checked: el.checked, multi: el.dataset.ucMulti === 'true' }));
 }
 
@@ -167,10 +168,11 @@ function answerLines(card, values, what) {
   const rows = [...card.querySelectorAll('[data-uc-row]')];
   const lines = rows.map((row, i) => {
     const picked = [...row.querySelectorAll('.uc-rp-chip input:checked')].map((el) => el.dataset.ucLabel);
-    const comment = row.querySelector('textarea')?.value.trim();
+    const comment = row.querySelector('.uc-rp-comment')?.value.trim();
     const snoozed = row.querySelector('[data-uc-snooze]')?.checked;
     const answer = [snoozed ? 'Snoozed' : picked.join(', '), comment && `“${comment}”`].filter(Boolean).join(' — ');
-    return `${i + 1}. ${row.dataset.ucText}: ${answer || 'no answer'}`;
+    const edits = [...row.querySelectorAll('[data-uc-original]')].filter(draftEdited).map((el) => `\n   Edited draft:\n${el.value.trim().replace(/^/gm, '   > ')}`);
+    return `${i + 1}. ${row.dataset.ucText}: ${answer || 'no answer'}${edits.join('')}`;
   });
   if (!rows.length && what) lines.push(`Answer: ${what}`);
   if (values.note) lines.push(`${rows.length ? 'Other notes' : 'Note'}: ${values.note}`);
@@ -317,6 +319,17 @@ function wireCard(card) {
   form.addEventListener('click', (event) => {
     const next = event.target.closest('[data-uc-next]');
     if (next) return nextRow(card, next.closest('[data-uc-row]'));
+    const edit = event.target.closest('[data-uc-draft-edit]');
+    if (edit) return toggleDraft(edit.closest('[data-uc-draft]'));
+    const undo = event.target.closest('[data-uc-draft-reset]');
+    if (undo) {
+      const box = undo.closest('[data-uc-draft]');
+      const area = box.querySelector('[data-uc-original]');
+      area.value = area.dataset.ucOriginal;
+      syncDraft(box);
+      updateRows(card);
+      return snapshot(card);
+    }
     const trigger = event.target.closest('[data-uc-action]');
     if (trigger && form.contains(trigger)) respond(card, form, trigger);
   });
@@ -353,7 +366,9 @@ function wireCard(card) {
     updateRows(card);
     snapshot(card);
   });
-  form.addEventListener('input', () => {
+  form.addEventListener('input', (event) => {
+    const box = event.target.closest?.('[data-uc-draft]');
+    if (box) syncDraft(box);
     updateRows(card);
     snapshot(card);
   });
@@ -382,6 +397,37 @@ function wireCard(card) {
   restore(card);
 }
 
+/** A draft differs from what the agent wrote (whitespace at the ends ignored). */
+const draftEdited = (el) => el.value.trim() !== el.dataset.ucOriginal.trim();
+
+/** Edit ⇄ Done: show the text box (sized to its text) or the message as it will read. */
+function toggleDraft(box) {
+  const area = box.querySelector('[data-uc-original]');
+  const editing = area.hidden;
+  area.hidden = !editing;
+  box.querySelector('[data-uc-draft-view]').hidden = editing;
+  const btn = box.querySelector('[data-uc-draft-edit]');
+  btn.textContent = editing ? 'Done' : 'Edit';
+  btn.setAttribute('aria-expanded', String(editing));
+  box.toggleAttribute('data-editing', editing);
+  if (editing) {
+    area.style.height = 'auto';
+    area.style.height = `${area.scrollHeight + 2}px`;
+    area.focus({ preventScroll: true });
+  } else syncDraft(box);
+}
+
+/** Redraw the message view from the text box, and show "Edited" + "Undo edits" when it differs from the original. */
+function syncDraft(box) {
+  const area = box.querySelector('[data-uc-original]');
+  if (!area) return;
+  box.querySelector('[data-uc-draft-view]').innerHTML = messageHtml(area.value);
+  const edited = draftEdited(area);
+  box.querySelector('[data-uc-edited]').hidden = !edited;
+  box.querySelector('[data-uc-draft-reset]').hidden = !edited;
+  box.toggleAttribute('data-edited', edited);
+}
+
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** Close this row and open the next unanswered row (wrapping to earlier ones); all answered: focus "Send all". */
@@ -399,7 +445,7 @@ function nextRow(card, row) {
   const details = target.querySelector('details');
   if (details) details.open = true;
   target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  (target.querySelector('.uc-rp-chip input:checked') ?? target.querySelector('.uc-rp-chip input, textarea'))?.focus({ preventScroll: true });
+  (target.querySelector('.uc-rp-chip input:checked') ?? target.querySelector('.uc-rp-chip input, .uc-rp-comment'))?.focus({ preventScroll: true });
 }
 
 /** Reply rows: show the picked answer on the closed row, mark answered rows, and count them next to "Send all". */
@@ -411,8 +457,9 @@ function updateRows(card) {
   for (const row of rows) {
     const snooze = row.querySelector('[data-uc-snooze]')?.checked;
     const picked = [...row.querySelectorAll('.uc-rp-chip input:checked')].map((el) => el.dataset.ucLabel);
-    const comment = row.querySelector('textarea')?.value.trim();
-    const text = [snooze ? 'Snoozed' : picked.join(', '), comment && (snooze || picked.length ? '+ comment' : 'Commented')].filter(Boolean).join(' ');
+    const comment = row.querySelector('.uc-rp-comment')?.value.trim();
+    const edited = [...row.querySelectorAll('[data-uc-original]')].some(draftEdited);
+    const text = [snooze ? 'Snoozed' : picked.join(', '), comment && (snooze || picked.length ? '+ comment' : 'Commented'), edited && (snooze || picked.length || comment ? '+ edited draft' : 'Edited draft')].filter(Boolean).join(' ');
     row.toggleAttribute('data-snoozed', Boolean(snooze));
     if (snooze) snoozed++;
     const tag = row.querySelector('[data-uc-picked]');

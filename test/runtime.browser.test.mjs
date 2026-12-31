@@ -724,4 +724,65 @@ describe('runtime in headless Chromium', { skip: CHROME ? false : 'no headless c
     assert.equal(r.afterNewer, 'typed in the expanded view');
     assert.equal(r.tag, 'Commented');
   });
+
+  test('reply: message drafts read like the message, Edit changes them, edits are saved, restored and sent', () => {
+    const STORE = 'https://store.example.test/v1/state/key_bbbbbbbbbbbbbbbbbbbbbbbb';
+    const context = 'Why.\n\nDraft (#mkt-funnels):\n\n> @Harsh Talwar first **line**\n>\n> second <b>not html</b>';
+    const card = { type: 'reply', id: 'dr', title: 'T', status: '🙋 **Needs you:** x', items: [{ id: 'p', text: 'Post it?', status: 'you', context, options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] };
+    const r = runPage([card], { ...LIVE, stateUrl: STORE }, `
+      const saves = [];
+      window.fetch = (url, opts = {}) => {
+        if (url === '${STORE}') { if (opts.method === 'POST') saves.push(JSON.parse(opts.body)); return Promise.resolve({ status: 204 }); }
+        fetchCalls.push({ url, opts }); return Promise.resolve({});
+      };
+      const c = card('dr');
+      const box = $('[data-uc-draft]', c), area = $('textarea[name="row~p~draft"]', c);
+      results.label = $('.uc-draft-label', box).textContent;
+      results.view = $('[data-uc-draft-view]', box).innerHTML;
+      results.hidden = area.hidden;
+      $('[data-uc-draft-edit]', box).click();
+      results.editing = !area.hidden && $('[data-uc-draft-view]', box).hidden;
+      area.value = '@Harsh Talwar shorter version'; area.dispatchEvent(new Event('input', { bubbles: true }));
+      await sleep(400);
+      results.saved = saves.at(-1).cards.dr.fields.find((f) => f[0] === 'row~p~draft');
+      results.edited = !$('[data-uc-edited]', box).hidden;
+      results.tag = $('[data-uc-picked]', c).textContent;
+      $('[data-uc-draft-edit]', box).click();
+      results.viewAfter = $('[data-uc-draft-view]', box).textContent;
+      $('input[value="yes"]', c).click();
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+    `);
+    assert.equal(r.label, 'Draft (#mkt-funnels)');
+    assert.match(r.view, /<span class="uc-draft-tag">@Harsh Talwar<\/span> first <b>line<\/b><\/p><p>second &lt;b&gt;not html&lt;\/b&gt;<\/p>/);
+    assert.equal(r.hidden, true);
+    assert.equal(r.editing, true);
+    assert.deepEqual(r.saved, ['row~p~draft', '@Harsh Talwar shorter version']);
+    assert.equal(r.edited, true);
+    assert.equal(r.tag, 'Edited draft');
+    assert.equal(r.viewAfter, '@Harsh Talwar shorter version');
+    assert.deepEqual(r.values.rows, { p: { choice: 'yes', draft: '@Harsh Talwar shorter version' } });
+  });
+
+  test('reply: an unedited draft is not sent, and a saved edit comes back on reload', () => {
+    const card = { type: 'reply', id: 'dr', title: 'T', status: '🙋 **Needs you:** x', items: [{ id: 'p', text: 'Post it?', status: 'you', context: '> hello team', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] }] };
+    const sent = runPage([card], LIVE, `
+      const c = card('dr');
+      $('input[value="yes"]', c).click();
+      $('[data-uc-primary]', c).click();
+      await sleep();
+      results.values = body().values;
+    `);
+    assert.deepEqual(sent.values.rows, { p: { choice: 'yes' } });
+    const back = runPage([card], LIVE, `
+      window.postMessage({ jsonrpc: '2.0', method: 't3/notifications/state', params: { state: JSON.stringify({ dr: { at: 1, fields: [['row~p~draft', 'hello team, edited']] } }) } }, '*');
+      await sleep(50);
+      const c = card('dr');
+      results.view = $('[data-uc-draft-view]', c).textContent;
+      results.edited = !$('[data-uc-edited]', c).hidden;
+    `);
+    assert.equal(back.view, 'hello team, edited');
+    assert.equal(back.edited, true);
+  });
 });
