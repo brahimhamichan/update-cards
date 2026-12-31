@@ -203,6 +203,8 @@ function resolveVideos(cards, baseDir, warnings) {
  * @param {string} [options.requestId] runtime id echoed in every payload; required with webhookUrl
  * @param {string} [options.stateUrl] card state store URL for this render (https, ends in its random key): live input
  *   cards save drafts there and load them back, so answers survive reloads and T3's expanded preview
+ * @param {{ signal?: string, thread?: string }} [options.links] https open-page templates for reply row icons:
+ *   `signal` with {id} (opens a Signal card in the Signal app), `thread` with {env} and {id} (opens a T3 thread)
  * @param {string} [options.baseDir] directory for relative image and video paths (default: cwd)
  * @param {string} [options.title] document <title>
  * @returns {{ html: string, mode: 'live' | 'preview', requestId: string, cards: { id: string, type: string, interactive: boolean }[], warnings: string[] }}
@@ -223,7 +225,7 @@ export function renderCards(input, options = {}) {
   const warnings = cards.flatMap(cavemanWarnings);
   const baseDir = options.baseDir ?? process.cwd();
   const { videos, mediaSrc } = resolveVideos(cards, baseDir, warnings);
-  const ctx = { live: Boolean(endpoint), images: resolveImages(cards, baseDir, warnings), videos };
+  const ctx = { live: Boolean(endpoint), images: resolveImages(cards, baseDir, warnings), videos, links: options.links ?? {} };
   const body = cards.map((card) => TEMPLATES[card.type].render(card, ctx)).join('\n');
   const needsScript = cards.some(isInteractive);
   const stateUrl = endpoint && needsScript && options.stateUrl ? checkStateUrl(options.stateUrl) : null;

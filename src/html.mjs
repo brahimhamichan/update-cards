@@ -24,7 +24,14 @@ export const safeRowUrl = (value) => safeUrl(value) ?? (typeof value === 'string
 export const threadChip = (label) =>
   `<span class="uc-rp-thread" title="Thread link: open it from the reply below the card">${inline(label)}</span>`;
 
-/** Like inline(), plus markdown links [label](url) with safe URLs; unsafe links stay as plain text. */
+/** inline() plus **bold**. */
+const bold = (value) =>
+  String(value ?? '')
+    .split(/\*\*([^*\n]+)\*\*/)
+    .map((part, i) => (i % 2 ? `<b>${inline(part)}</b>` : inline(part)))
+    .join('');
+
+/** Like inline(), plus **bold** and markdown links [label](url) with safe URLs; unsafe links stay as plain text. */
 export const inlineLinks = (value) =>
   String(value ?? '')
     .split(/(\[[^\]\n]{1,200}\]\([^)\s]{1,2048}\))/)
@@ -32,7 +39,7 @@ export const inlineLinks = (value) =>
       const m = i % 2 ? /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part) : null;
       const href = m && safeRowUrl(m[2]);
       if (href?.startsWith('t3-thread:')) return threadChip(m[1]);
-      return href ? `<a class="uc-link uc-rp-a" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inline(m[1])}</a>` : inline(part);
+      return href ? `<a class="uc-link uc-rp-a" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${inline(m[1])}</a>` : bold(part);
     })
     .join('');
 
@@ -96,6 +103,10 @@ export const ICONS = {
   prev: svg('<path d="M10 3.5L5.5 8l4.5 4.5"/>', 20),
   next: svg('<path d="M6 3.5L10.5 8 6 12.5"/>', 20),
   down: svg('<path d="M4 6l4 4 4-4"/>', 14),
+  // Row link icons: Signal (radio waves), Slack (its mark, in its colors), a T3 thread.
+  signal: svg('<circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none"/><path d="M5.4 5.4a3.7 3.7 0 000 5.2M10.6 5.4a3.7 3.7 0 010 5.2M3.5 3.5a6.4 6.4 0 000 9M12.5 3.5a6.4 6.4 0 010 9"/>', 14),
+  slack: '<svg class="uc-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#E01E5A" d="M5.04 15.17a2.53 2.53 0 1 1-2.52-2.53h2.52zm1.27 0a2.53 2.53 0 0 1 5.05 0v6.31a2.53 2.53 0 1 1-5.05 0z"/><path fill="#36C5F0" d="M8.83 5.04a2.53 2.53 0 1 1 2.53-2.52v2.52zm0 1.27a2.53 2.53 0 0 1 0 5.05H2.52a2.53 2.53 0 0 1 0-5.05z"/><path fill="#2EB67D" d="M18.96 8.83a2.53 2.53 0 1 1 2.52 2.53h-2.52zm-1.27 0a2.53 2.53 0 0 1-5.05 0V2.52a2.53 2.53 0 1 1 5.05 0z"/><path fill="#ECB22E" d="M15.17 18.96a2.53 2.53 0 1 1-2.53 2.52v-2.52zm0-1.27a2.53 2.53 0 0 1 0-5.05h6.31a2.53 2.53 0 0 1 0 5.05z"/></svg>',
+  thread: svg('<path d="M2.5 4a1.5 1.5 0 011.5-1.5h8A1.5 1.5 0 0113.5 4v5.5A1.5 1.5 0 0112 11H6.5l-3 2.5V11H4A1.5 1.5 0 012.5 9.5z"/><path d="M5.5 6h5M5.5 8.25h3"/>', 14),
   // Row icons (reply items `icon`), stroke style to match.
   video: svg('<rect x="2" y="4" width="8.5" height="8" rx="1.5"/><path d="M10.5 7l3.5-2v6l-3.5-2"/>'),
   audio: svg('<path d="M3 6.5v3M5.5 4.5v7M8 2.5v11M10.5 5v6M13 7v2"/>'),

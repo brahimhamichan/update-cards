@@ -1,20 +1,50 @@
-import { esc, ICONS, inline, inlineLinks, join, link, safeRowUrl, threadChip } from '../html.mjs';
+import { esc, ICONS, inline, inlineLinks, join, link, safeRowUrl, safeWebUrl, threadChip } from '../html.mjs';
+import { messageHtml } from '../client/core.mjs';
 import { isInteractive } from '../schema.mjs';
 import { footer, shell, submitButton, viewButton } from './shared.mjs';
 
-/** Context text: paragraphs split by blank lines; a paragraph whose lines all start with "- " becomes a list; [label](url) links. */
-const richText = (text) =>
-  String(text ?? '')
+/**
+ * Context text: paragraphs split by blank lines; a paragraph whose lines all start with "- " becomes a list; [label](url)
+ * links and **bold**. A paragraph whose lines all start with ">" is a message draft: it shows as the message will read,
+ * and in a row that takes an answer it can be edited (`row~<id>~draft`, sent only when changed). A "Draft:" or
+ * "Draft (#channel):" paragraph right before it becomes the draft's label.
+ */
+function richText(text, editable) {
+  const quoted = (p) => p?.split('\n').every((l) => /^\s*>/.test(l));
+  // Quote paragraphs split by a real blank line are one draft: join them back with a quoted blank line.
+  const paras = String(text ?? '')
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => {
+    .reduce((all, p) => (quoted(p) && quoted(all.at(-1)) ? [...all.slice(0, -1), `${all.at(-1)}\n>\n${p}`] : [...all, p]), []);
+  let drafts = 0;
+  return paras
+    .map((p, i) => {
       const lines = p.split('\n');
+      if (quoted(p)) {
+        const label = /^draft\b[^\n]{0,60}:$/i.test(paras[i - 1] ?? '') ? paras[i - 1].slice(0, -1) : 'Draft';
+        const body = lines.map((l) => l.replace(/^\s*> ?/, '')).join('\n');
+        return draftHtml(body, label, editable && `row~${editable}~draft${drafts++ || ''}`);
+      }
+      if (/^draft\b[^\n]{0,60}:$/i.test(p) && quoted(paras[i + 1])) return '';
       return lines.every((l) => /^\s*[-•]\s+/.test(l))
         ? `<ul class="uc-rp-ul">${lines.map((l) => `<li>${inlineLinks(l.replace(/^\s*[-•]\s+/, ''))}</li>`).join('')}</ul>`
         : `<p class="uc-rp-p">${inlineLinks(p).replace(/\n/g, '<br>')}</p>`;
     })
     .join('');
+}
+
+/** A message draft: reads like the sent message; with a field name, Edit turns it into a text box that saves as you type. */
+const draftHtml = (body, label, name) =>
+  join(
+    `<div class="uc-draft"${name ? ' data-uc-draft' : ''}>`,
+    `<div class="uc-draft-head">${ICONS.chat}<span class="uc-draft-label">${inline(label)}</span>`,
+    name && `<span class="uc-draft-edited" data-uc-edited hidden>Edited</span><button type="button" class="uc-draft-btn" data-uc-draft-reset hidden>Undo edits</button><button type="button" class="uc-draft-btn" data-uc-draft-edit aria-expanded="false">Edit</button>`,
+    '</div>',
+    `<div class="uc-draft-text" data-uc-draft-view>${messageHtml(body)}</div>`,
+    name && `<textarea class="uc-input uc-draft-input" name="${esc(name)}" data-uc-original="${esc(body)}" rows="${Math.min(14, body.split('\n').length + 3)}" maxlength="4000" aria-label="${esc(label)}" hidden>${esc(body)}</textarea>`,
+    '</div>',
+  );
 
 /** A line that opens to its context when there is one (native <details>: no script, keyboard and screen reader friendly). */
 const expandable = (text, body, group) =>
@@ -82,6 +112,35 @@ function answerHtml(item, rowId, cardId, last) {
 const nextBar = (rowId, last) =>
   `<div class="uc-rp-nextbar"><label class="uc-rp-snooze" title="Not now: ask me again in the next batch"><input type="checkbox" name="${esc(`row~${rowId}~snooze`)}" value="1" data-uc-snooze>${ICONS.calendar}<span>Snooze</span></label><kbd class="uc-rp-kbd" data-uc-kbd>⌘↵</kbd><button type="button" class="uc-btn uc-btn-ghost uc-rp-next" data-uc-next>${last ? 'Done' : 'Next'}</button></div>`;
 
+/**
+ * Small one-click icons on the row, outside its toggle: the row's open Signal card (opens it in the Signal app), its
+ * Slack message, its T3 thread. Signal and thread links go through https open pages set in the render options
+ * (`links.signal`, `links.thread`, with {id} / {env} placeholders): T3 cards can only open http(s) links.
+ */
+function goLinks(item, ctx) {
+  const go = (href, icon, title, kind) =>
+    href
+      ? `<a class="uc-rp-go" data-kind="${kind}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}">${icon}<span class="uc-sr">${esc(title)}</span></a>`
+      : `<span class="uc-rp-go" data-kind="${kind}" data-off title="${esc(title)} (link not set up)">${icon}<span class="uc-sr">${esc(title)}</span></span>`;
+  const fill = (template, values) => {
+    if (!template) return null;
+    const url = Object.entries(values).reduce((u, [k, v]) => u.replaceAll(`{${k}}`, encodeURIComponent(v)), template);
+    return safeWebUrl(url);
+  };
+  const thread = item.thread && /^t3-thread:\/\/v2\/([^/]+)\/(.+)$/.exec(item.thread.trim());
+  const icons = [
+    item.signal && go(fill(ctx.links?.signal, { id: item.signal }), ICONS.signal, 'Open card in Signal', 'signal'),
+    item.slack && go(safeWebUrl(item.slack), ICONS.slack, 'Open in Slack', 'slack'),
+    thread && go(fill(ctx.links?.thread, { env: thread[1], id: decodeURIComponent(thread[2]) }), ICONS.thread, 'Open thread', 'thread'),
+  ].filter(Boolean);
+  return icons.length ? `<span class="uc-rp-gos">${icons.join('')}</span>` : '';
+}
+
+/** The row's trailing column: link icons, then its "Open" link. */
+const end = (...parts) => (join(...parts) ? `<span class="uc-rp-end">${join(...parts)}</span>` : '');
+/** Room the summary keeps free for that column (it sits over the row's top right, so the opened context gets the full width). */
+const endWidth = (item) => [item.signal, item.slack, item.thread].filter(Boolean).length * 28 + (item.href ? Math.round((item.linkLabel ?? 'Open').length * 7 + 26) : 0);
+
 /** Sources under the context: PRs, docs, other threads. */
 const linksHtml = (links = []) =>
   links.length
@@ -121,12 +180,12 @@ export function render(card, ctx) {
           const who = item.from?.length ? `<span class="uc-rp-who">${esc(names(item.from))}${item.via ? ` <i>· ${esc(item.via)}</i>` : ''}</span>` : '';
           const picked = answerable ? '<span class="uc-rp-picked" data-uc-picked hidden></span>' : '';
           const summary = `<span class="uc-rp-text">${icon}<span class="uc-rp-line">${who}${inline(item.text)}${item.detail ? `<small>${inline(item.detail)}</small>` : ''}${picked}</span></span>${badges(item)}`;
-          const body = join(richText(item.context), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id, i === lastYou));
+          const body = join(richText(item.context, answerable && rowId), linksHtml(item.links), mediaHtml(item, ctx), answerable && answerHtml(item, rowId, card.id, i === lastYou));
           return join(
-            `<li class="uc-rp-row" data-status="${status}"${answerable ? ` data-uc-row="${esc(rowId)}" data-uc-text="${esc(item.text)}"` : ''}>`,
+            `<li class="uc-rp-row" data-status="${status}"${endWidth(item) ? ` style="--uc-end:${endWidth(item)}px"` : ''}${answerable ? ` data-uc-row="${esc(rowId)}" data-uc-text="${esc(item.text)}"` : ''}>`,
             `<span class="uc-rp-num" title="${STATUS[status]}">${i + 1}<span class="uc-sr"> ${STATUS[status]}: </span></span>`,
             expandable(summary, body, `${card.id}-rows`),
-            link(item.href, item.linkLabel ?? 'Open', 'uc-link uc-rp-link'),
+            end(goLinks(item, ctx), link(item.href, item.linkLabel ?? 'Open', 'uc-link uc-rp-link')),
             '</li>',
           );
         })

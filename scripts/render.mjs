@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { loadCard, renderCards, validateCard } from '../src/index.mjs';
-import { stateBase, stateUrlFor, writeIndex } from '../src/state.mjs';
+import { linkTemplates, stateBase, stateUrlFor, writeIndex } from '../src/state.mjs';
 import { promptProblem, readT3Task } from '../src/webhook.mjs';
 
 const USAGE = `Usage:
@@ -118,7 +118,7 @@ try {
 
 let result;
 try {
-  result = renderCards(files.map(loadCard), { webhookUrl, requestId, title: opts.title, stateUrl });
+  result = renderCards(files.map(loadCard), { webhookUrl, requestId, title: opts.title, stateUrl, links: linkTemplates() });
 } catch (error) {
   fail(error.message);
 }

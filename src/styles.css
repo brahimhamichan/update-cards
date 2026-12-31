@@ -828,7 +828,40 @@ input:is([type="checkbox"], [type="radio"]):disabled { cursor: default; opacity:
 .uc-rp-who i { font-style: normal; font-weight: 500; }
 .uc-rp-picked { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: color-mix(in oklab, var(--uc-success) 75%, var(--uc-card-fg)); background: color-mix(in oklab, var(--uc-success) 14%, var(--uc-card)); }
 .uc-rp-row[data-answered] .uc-rp-num { --c: var(--uc-success); }
-.uc-rp-ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.uc-rp-ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; list-style: disc; }
+.uc-rp-ul li::marker { color: var(--uc-faint); }
+.uc-rp-ctx b { font-weight: 650; color: var(--uc-card-fg); }
+
+/* Message drafts: read like the message that will be sent; Edit turns them into a text box. */
+.uc-draft { display: grid; gap: 6px; margin: 2px 0; padding: 10px 12px; border: 1px solid var(--uc-hair); border-radius: 10px; background: var(--uc-field); color: var(--uc-card-fg); font-size: 13.5px; line-height: 1.55; }
+.uc-draft[data-edited] { border-color: color-mix(in oklab, var(--uc-info) 45%, var(--uc-hair)); }
+.uc-draft-head { display: flex; align-items: center; gap: 6px; min-height: 22px; font-size: 11.5px; font-weight: 600; color: var(--uc-muted); }
+.uc-draft-head .uc-icon { width: 13px; height: 13px; flex: none; }
+.uc-draft-label { margin-right: auto; }
+.uc-draft-edited { padding: 1px 7px; border-radius: 999px; color: color-mix(in oklab, var(--uc-info) 75%, var(--uc-card-fg)); background: color-mix(in oklab, var(--uc-info) 15%, var(--uc-card)); }
+.uc-draft-btn { height: 24px; padding: 0 10px; border: 1px solid var(--uc-hair); border-radius: 999px; background: var(--uc-card); color: var(--uc-card-fg); font: 600 12px/1 var(--uc-font); cursor: pointer; }
+.uc-draft-btn:hover:not(:disabled) { border-color: color-mix(in oklab, var(--uc-card-fg) 35%, var(--uc-hair)); }
+.uc-draft-btn:focus-visible { outline: 2px solid var(--uc-info); outline-offset: 2px; }
+.uc-draft-btn:disabled { opacity: .55; cursor: default; }
+.uc-draft-btn[data-uc-draft-reset] { border-color: transparent; background: transparent; color: var(--uc-muted); }
+.uc-draft-text { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.uc-draft-text p { margin: 0; }
+.uc-draft-text b { font-weight: 650; }
+.uc-draft-tag { padding: 0 3px; border-radius: 4px; font-weight: 600; color: color-mix(in oklab, var(--uc-info) 80%, var(--uc-card-fg)); background: color-mix(in oklab, var(--uc-info) 14%, transparent); }
+.uc-draft-input { font-size: 13.5px; line-height: 1.55; resize: vertical; min-height: 96px; }
+.uc-draft[data-editing] { padding-bottom: 8px; }
+
+/* Row link icons: one click to the row's Signal card, Slack message or thread. */
+.uc-rp-end { position: absolute; top: 6px; right: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 26px; }
+.uc-rp-row[style*="--uc-end"] .uc-rp-sum { padding-right: var(--uc-end); }
+.uc-rp-gos { display: inline-flex; flex: none; gap: 2px; }
+.uc-rp-go { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: var(--uc-muted); text-decoration: none; }
+a.uc-rp-go:hover { background: color-mix(in oklab, var(--uc-card-fg) 9%, var(--uc-card)); color: var(--uc-card-fg); }
+a.uc-rp-go:focus-visible { outline: 2px solid var(--uc-info); outline-offset: 1px; }
+.uc-rp-go[data-kind="signal"] { color: var(--uc-info); position: relative; }
+.uc-rp-go[data-kind="signal"]::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--uc-warning); box-shadow: 0 0 0 2px var(--uc-card); }
+.uc-rp-go[data-off] { opacity: .45; cursor: help; }
+.uc-rp-go .uc-icon { width: 15px; height: 15px; }
 .uc-rp-players { display: grid; gap: 8px; margin-top: 4px; }
 .uc-rp-play { margin: 0; display: grid; gap: 4px; }
 .uc-rp-video { width: 100%; max-height: 320px; border-radius: 8px; background: #000; }
